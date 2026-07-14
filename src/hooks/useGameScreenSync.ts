@@ -177,34 +177,43 @@ export function useGameScreenSync(gameCode: string) {
   const navigate = useNavigate();
   const location = useLocation();
   const syncingRef = useRef(false);
+  const pendingSyncRef = useRef(false);
 
   const syncScreens = useCallback(async () => {
-    if (!gameCode || syncingRef.current) return;
+    if (!gameCode) return;
+
+    if (syncingRef.current) {
+      pendingSyncRef.current = true;
+      return;
+    }
 
     syncingRef.current = true;
-    try {
-      const state = await fetchGameState(gameCode);
-      const target = resolveScreenForState(
-        gameCode,
-        state,
-        location.pathname,
-        isHostSession()
-      );
+    do {
+      pendingSyncRef.current = false;
+      try {
+        const state = await fetchGameState(gameCode);
+        const target = resolveScreenForState(
+          gameCode,
+          state,
+          location.pathname,
+          isHostSession()
+        );
 
-      if (target && target.path !== location.pathname) {
-        navigate(target.path, { replace: true, state: target.state });
+        if (target && target.path !== location.pathname) {
+          navigate(target.path, { replace: true, state: target.state });
+        }
+
+        window.dispatchEvent(
+          new CustomEvent("fifa-game-refresh", {
+            detail: { gameCode, state },
+          })
+        );
+      } catch {
+        // Keep the current screen during transient sync failures.
       }
+    } while (pendingSyncRef.current);
 
-      window.dispatchEvent(
-        new CustomEvent("fifa-game-refresh", {
-          detail: { gameCode, state },
-        })
-      );
-    } catch {
-      // Keep the current screen during transient sync failures.
-    } finally {
-      syncingRef.current = false;
-    }
+    syncingRef.current = false;
   }, [gameCode, location.pathname, navigate]);
 
   useGameChannel(gameCode, {
@@ -229,6 +238,27 @@ export function useGameScreenSync(gameCode: string) {
 
   useEffect(() => {
     void syncScreens();
+
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncScreens();
+      }
+    }, 1500);
+
+    const syncWhenActive = () => {
+      if (document.visibilityState === "visible") {
+        void syncScreens();
+      }
+    };
+
+    window.addEventListener("focus", syncWhenActive);
+    document.addEventListener("visibilitychange", syncWhenActive);
+
+    return () => {
+      window.clearInterval(pollId);
+      window.removeEventListener("focus", syncWhenActive);
+      document.removeEventListener("visibilitychange", syncWhenActive);
+    };
   }, [syncScreens]);
 
   return { syncScreens };

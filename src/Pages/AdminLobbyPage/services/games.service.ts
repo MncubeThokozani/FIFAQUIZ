@@ -103,8 +103,17 @@ function mapState(dto: GameStateResponseDTO): GameState {
  * Fetch the public game state
  */
 export async function fetchGameState(gameCode: string): Promise<GameState> {
-  const path = `/api/v1/games/${encodeURIComponent(gameCode)}/state`;
-  const dto = await http<GameStateResponseDTO>(path, { method: "GET" });
+  const path = `/api/v1/games/${encodeURIComponent(gameCode)}/state?ts=${Date.now()}`;
+  const dto = await http<GameStateResponseDTO>(path, {
+    method: "GET",
+    cache: "no-store",
+    timeoutMs: 5000,
+    retry: 1,
+    headers: {
+      Accept: "application/json",
+      "Cache-Control": "no-cache",
+    },
+  });
   return mapState(dto);
 }
 

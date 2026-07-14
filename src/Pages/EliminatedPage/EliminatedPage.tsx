@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import styles from "./EliminatedPage.module.css";
 import Lottie from "lottie-react";
 type LottieData = object;
@@ -9,7 +9,6 @@ export interface EliminatedPageProps {
 }
 
 export default function EliminatedPage({ lottieUrl }: EliminatedPageProps) {
-  const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const playerName =
     sessionStorage.getItem("playerName") ?? localStorage.getItem("playerName");
@@ -70,20 +69,10 @@ export default function EliminatedPage({ lottieUrl }: EliminatedPageProps) {
         </p>
 
         <p className={styles.submessage}>
-          You can watch the rest of the game from the spectator screen or return
-          to the lobby.
+          You can return home and join another game.
         </p>
 
         <div className={styles.actions}>
-          <button
-            className={styles.primaryButton}
-            onClick={() =>
-              navigate(`/game/${encodeURIComponent(code ?? "")}/winner`)
-            }
-          >
-            View Final Winner
-          </button>
-
           <button
             className={styles.secondaryButton}
             onClick={() => {
