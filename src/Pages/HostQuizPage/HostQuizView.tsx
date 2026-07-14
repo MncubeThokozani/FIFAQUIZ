@@ -95,6 +95,8 @@ export default function HostQuizView() {
   const [question, setQuestion] = useState<QuestionData | null>(initialQuestion);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const isAdvancingRef = useRef(false);
+  const questionRef = useRef<QuestionData | null>(initialQuestion);
+  const syncInFlightRef = useRef(false);
   const currentRoundRef = useRef(initialQuestion?.round_number || 0);
   const lastQuestionIndexRef = useRef<number | null>(
     typeof initialQuestion?.index === "number" ? initialQuestion.index : null
@@ -104,6 +106,7 @@ export default function HostQuizView() {
   const { syncScreens } = useGameScreenSync(gameCode);
 
   const revealQuestion = useCallback((newQuestion: QuestionData) => {
+    questionRef.current = newQuestion;
     setQuestion(newQuestion);
     lastQuestionIndexRef.current =
       typeof newQuestion.index === "number" ? newQuestion.index : null;
@@ -114,7 +117,6 @@ export default function HostQuizView() {
     showQuiz,
     beginCountdown,
     completeCountdown,
-    handleCountdownMessage,
     handleQuestionMessage,
     countdownLabel,
     countdownSeconds,
@@ -122,6 +124,30 @@ export default function HostQuizView() {
     initialCountdown,
     onRevealQuestion: revealQuestion,
   });
+
+  const loadQuestionFromApi = useCallback(async () => {
+    const currentQuestion = await fetchQuestion(gameCode);
+    handleQuestionMessage({
+      text: currentQuestion.text,
+      options: currentQuestion.options || [],
+      index: currentQuestion.index,
+      round_number: currentQuestion.round_number,
+      ends_at: currentQuestion.ends_at,
+    });
+  }, [gameCode, handleQuestionMessage]);
+
+  const resetQuestion = useCallback(() => {
+    questionRef.current = null;
+    setQuestion(null);
+  }, []);
+
+  const startCountdown = useCallback(
+    (payload: CountdownStartedPayload) => {
+      resetQuestion();
+      beginCountdown(payload);
+    },
+    [beginCountdown, resetQuestion]
+  );
 
   const navigateToRoundAnswers = useCallback(
     (roundNumber?: unknown) => {
@@ -155,41 +181,46 @@ export default function HostQuizView() {
   );
 
   useEffect(() => {
-    if (!gameCode || question || !showQuiz) return;
+    if (!gameCode || questionRef.current || !showQuiz) return;
 
     let cancelled = false;
 
-    const loadCurrentQuestion = async () => {
+    const pollQuestion = async () => {
+      if (syncInFlightRef.current || questionRef.current || !showQuiz) return;
+      syncInFlightRef.current = true;
       try {
-        const currentQuestion = await fetchQuestion(gameCode);
-        if (cancelled) return;
-        handleQuestionMessage({
-          text: currentQuestion.text,
-          options: currentQuestion.options || [],
-          index: currentQuestion.index,
-          round_number: currentQuestion.round_number,
-          ends_at: currentQuestion.ends_at,
-        });
+        await loadQuestionFromApi();
       } catch (err) {
-        console.warn("Unable to load current question for host view:", err);
+        if (!cancelled) {
+          console.warn("Unable to load current question for host view:", err);
+        }
+      } finally {
+        syncInFlightRef.current = false;
       }
     };
 
-    void loadCurrentQuestion();
+    void pollQuestion();
+    const interval = window.setInterval(pollQuestion, 2000);
 
     return () => {
       cancelled = true;
+      window.clearInterval(interval);
     };
-  }, [gameCode, handleQuestionMessage, question, showQuiz]);
+  }, [gameCode, loadQuestionFromApi, showQuiz]);
 
   useEffect(() => {
     if (state?.status === "countdown" || state?.countdownEndsAt) {
       if (isCountdownExpired(state.countdownEndsAt)) {
         completeCountdown();
+        if (!questionRef.current) {
+          void loadQuestionFromApi().catch(() => {
+            // Polling will retry.
+          });
+        }
         return;
       }
 
-      beginCountdown({
+      startCountdown({
         round_number: state.roundNumber,
         ends_at: state.countdownEndsAt ?? undefined,
         is_sudden_death: false,
@@ -199,10 +230,16 @@ export default function HostQuizView() {
 
     if (state?.status === "in_round" || state?.status === "sudden_death") {
       completeCountdown();
+      if (!questionRef.current) {
+        void loadQuestionFromApi().catch(() => {
+          // Polling will retry.
+        });
+      }
     }
   }, [
-    beginCountdown,
+    startCountdown,
     completeCountdown,
+    loadQuestionFromApi,
     state?.countdownEndsAt,
     state?.roundNumber,
     state?.status,
@@ -211,7 +248,9 @@ export default function HostQuizView() {
   useGameChannel(gameCode, {
     onMessage: (msg) => {
       if (msg.type === "countdown_started") {
-        handleCountdownMessage(msg.payload);
+        if (isCountdownPayload(msg.payload)) {
+          startCountdown(msg.payload);
+        }
         return;
       }
 
@@ -269,7 +308,7 @@ export default function HostQuizView() {
       }
 
       if (result.countdown_started) {
-        beginCountdown({
+        startCountdown({
           round_number: result.round_number ?? 1,
           is_sudden_death: result.is_sudden_death,
           ends_at: result.ends_at,
@@ -298,7 +337,7 @@ export default function HostQuizView() {
       setIsAdvancing(false);
     }
   }, [
-    beginCountdown,
+    startCountdown,
     gameCode,
     handleQuestionMessage,
     navigate,
