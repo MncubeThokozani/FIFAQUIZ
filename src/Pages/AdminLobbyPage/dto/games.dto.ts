@@ -10,6 +10,7 @@ export type GameStateDTO = {
   round_number: number;
   current_question_index: number;
   time_remaining_ms: number;
+  countdown_ends_at?: string | null;
   players: ApiPlayerDTO[];
   sudden_death_participants: unknown[];
 };

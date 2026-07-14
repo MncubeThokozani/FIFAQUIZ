@@ -90,6 +90,7 @@ function mapState(dto: GameStateResponseDTO): GameState {
     roundNumber: d.round_number,
     currentQuestionIndex: d.current_question_index,
     timeRemainingMs: d.time_remaining_ms,
+    countdownEndsAt: d.countdown_ends_at ?? null,
     players: (d.players || []).map(mapPlayer),
     suddenDeathParticipants: d.sudden_death_participants || [],
   };
@@ -107,7 +108,11 @@ export async function fetchGameState(gameCode: string): Promise<GameState> {
 /* host_start - requires X-Host-Token header */
 export type HostStartResponseDTO = {
   started?: boolean;
+  countdown_started?: boolean;
   round_number?: number;
+  is_sudden_death?: boolean;
+  ends_at?: string;
+  seconds?: number;
   index?: number;
 };
 
@@ -127,6 +132,11 @@ export type HostNextResponseDTO = {
   advanced?: boolean;
   round_ended?: boolean;
   next_round_started?: boolean;
+  countdown_started?: boolean;
+  countdown_in_progress?: boolean;
+  is_sudden_death?: boolean;
+  ends_at?: string;
+  seconds?: number;
   sudden_death_continue?: boolean;
   sudden_death_in_progress?: boolean;
   sudden_death_ended?: boolean;

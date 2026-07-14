@@ -3,11 +3,15 @@ import styles from "./WaitingSuddenDeathPage.module.css";
 import { useParams, useNavigate } from "react-router-dom";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import Lottie from "lottie-react";
+import { fetchGameState } from "../AdminLobbyPage/services/games.service";
 import {
   getEliminatedPath,
+  getQuizPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
   isPlayerEliminated,
+  isPlayerEliminatedInState,
+  isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
 } from "../../lib/gameFlow";
 
@@ -77,9 +81,61 @@ function WaitingSuddenDeathPage({
         navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
       }
 
+      if (msg.type === "countdown_started" && isRecord(msg.payload)) {
+        const nextRound = msg.payload.round_number;
+        if (isSuddenDeathQuestionRound(nextRound)) {
+          void (async () => {
+            try {
+              const state = await fetchGameState(gameCode);
+              const me = getStoredPlayerName();
+
+              if (isPlayerEliminatedInState(me, state.players)) {
+                navigate(getEliminatedPath(gameCode), { replace: true });
+                return;
+              }
+
+              if (isPlayerInSuddenDeath(me, state.suddenDeathParticipants)) {
+                sessionStorage.setItem("inSuddenDeath", "true");
+                navigate(getQuizPath(gameCode), {
+                  state: { countdown: msg.payload },
+                });
+              }
+            } catch {
+              // Stay on waiting page if participation cannot be confirmed.
+            }
+          })();
+          return;
+        }
+
+        navigate(getQuizPath(gameCode), {
+          state: { countdown: msg.payload },
+        });
+        return;
+      }
+
       if (msg.type === "question_started" && isRecord(msg.payload)) {
         const nextRound = msg.payload.round_number;
         if (isSuddenDeathQuestionRound(nextRound)) {
+          void (async () => {
+            try {
+              const state = await fetchGameState(gameCode);
+              const me = getStoredPlayerName();
+
+              if (isPlayerEliminatedInState(me, state.players)) {
+                navigate(getEliminatedPath(gameCode), { replace: true });
+                return;
+              }
+
+              if (isPlayerInSuddenDeath(me, state.suddenDeathParticipants)) {
+                sessionStorage.setItem("inSuddenDeath", "true");
+                navigate(`/game/${encodeURIComponent(gameCode)}/question`, {
+                  state: { question: msg.payload },
+                });
+              }
+            } catch {
+              // Stay on the waiting page if participation cannot be confirmed.
+            }
+          })();
           return;
         }
 

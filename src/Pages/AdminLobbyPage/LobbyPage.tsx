@@ -3,8 +3,9 @@ import { useParams } from "react-router-dom";
 import styles from "./LobbyPage.module.css";
 import { useGameState } from "./hooks/useGameState";
 import { useNavigate } from "react-router-dom";
-import { fetchQuestion, hostStart } from "./services/games.service";
+import { hostStart } from "./services/games.service";
 import { useGameChannel } from "../../hooks/useGameChannel";
+import { getHostQuizPath, isCountdownPayload } from "../../lib/gameFlow";
 
 function LobbyScreen() {
   const { code } = useParams<{ code: string }>();
@@ -18,9 +19,15 @@ function LobbyScreen() {
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
+      if (msg.type === "countdown_started" && isCountdownPayload(msg.payload)) {
+        navigate(getHostQuizPath(gameCode), {
+          state: { countdown: msg.payload },
+        });
+        return;
+      }
+
       if (msg.type === "question_started") {
-        console.log("Host received question_started. Navigating to host view.");
-        navigate(`/game/${encodeURIComponent(gameCode)}/host`, {
+        navigate(getHostQuizPath(gameCode), {
           state: { question: msg.payload },
         });
       }
@@ -50,16 +57,20 @@ function LobbyScreen() {
 
     try {
       setIsStarting(true);
-      await hostStart(gameCode, hostToken);
+      const result = await hostStart(gameCode, hostToken);
 
-      try {
-        const question = await fetchQuestion(gameCode);
-        navigate(`/game/${encodeURIComponent(gameCode)}/host`, {
-          state: { question },
-        });
-      } catch {
-        navigate(`/game/${encodeURIComponent(gameCode)}/host`);
-      }
+      navigate(getHostQuizPath(gameCode), {
+        state: result.countdown_started
+          ? {
+              countdown: {
+                round_number: result.round_number ?? 1,
+                is_sudden_death: result.is_sudden_death,
+                ends_at: result.ends_at,
+                seconds: result.seconds,
+              },
+            }
+          : undefined,
+      });
     } catch (err: unknown) {
       const error = err as {
         data?: { error?: { message?: unknown } };

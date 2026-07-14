@@ -10,6 +10,7 @@ export type GameState = {
   roundNumber: number;
   currentQuestionIndex: number;
   timeRemainingMs: number;
+  countdownEndsAt?: string | null;
   players: Player[];
   suddenDeathParticipants: unknown[];
 };

@@ -8,7 +8,11 @@ import {
   fetchRoundResult,
   hostNext,
 } from "../AdminLobbyPage/services/games.service";
-import { isSuddenDeathResult } from "../../lib/gameFlow";
+import {
+  getHostQuizPath,
+  isSuddenDeathQuestionRound,
+  isSuddenDeathResult,
+} from "../../lib/gameFlow";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import styles from "./HostLeaderboardPage.module.css";
 
@@ -147,7 +151,8 @@ export default function HostLeaderboardPage() {
   // Detect if we're showing sudden death results
   const isShowingSuddenDeathResults = isSuddenDeathResult(
     data?.round,
-    data?.sudden_death_players
+    data?.sudden_death_players,
+    data?.next_state
   );
 
   useHostWinnerNavigationFromState(
@@ -185,6 +190,13 @@ export default function HostLeaderboardPage() {
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
+      if (msg.type === "countdown_started") {
+        navigate(getHostQuizPath(gameCode), {
+          state: { countdown: msg.payload },
+        });
+        return;
+      }
+
       if (msg.type === "question_started") {
         // Navigate to host quiz view when next round starts
         navigate(`/game/${encodeURIComponent(gameCode)}/host`, {
@@ -353,7 +365,7 @@ export default function HostLeaderboardPage() {
         const gameState = await fetchGameState(gameCode);
         if (
           gameState?.status === "finished" &&
-          isSuddenDeathResult(gameState?.roundNumber, undefined)
+          isSuddenDeathQuestionRound(gameState?.roundNumber)
         ) {
           console.log("Host: Game finished after sudden death, fetching sudden death results...");
           await fetchSuddenDeathResults();
@@ -445,6 +457,20 @@ export default function HostLeaderboardPage() {
     try {
       setIsProcessing(true);
       const result = await hostNext(gameCode, hostToken);
+
+      if (result.countdown_started) {
+        navigate(getHostQuizPath(gameCode), {
+          state: {
+            countdown: {
+              round_number: result.round_number ?? 1,
+              is_sudden_death: result.is_sudden_death,
+              ends_at: result.ends_at,
+              seconds: result.seconds,
+            },
+          },
+        });
+        return;
+      }
 
       if (result.sudden_death_ended) {
         if (result.next_status === "finished") {

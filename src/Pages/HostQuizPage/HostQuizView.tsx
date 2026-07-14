@@ -1,11 +1,16 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useGameState } from "../AdminLobbyPage/hooks/useGameState";
 import { useSyncedTimer } from "../../hooks/useSyncedTimer";
+import { useRoundCountdown } from "../../hooks/useRoundCountdown";
 import GameTimerPanel from "../../components/GameTimerPanel/GameTimerPanel";
 import { fetchQuestion, hostNext } from "../AdminLobbyPage/services/games.service";
-import { isSuddenDeathQuestionRound } from "../../lib/gameFlow";
+import {
+  isCountdownPayload,
+  isSuddenDeathQuestionRound,
+  type CountdownStartedPayload,
+} from "../../lib/gameFlow";
 import { ROUND_END_NAVIGATION_DELAY_MS } from "../../constants/game";
 import CountDown from "../CountDownPage/CountDown";
 import "./HostQuizView.css";
@@ -24,6 +29,7 @@ interface QuestionData {
 
 type HostQuizLocationState = {
   question?: QuestionData;
+  countdown?: CountdownStartedPayload;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -80,20 +86,39 @@ export default function HostQuizView() {
   const initialQuestion = isQuestionData(locationState.question)
     ? locationState.question
     : null;
+  const initialCountdown = isCountdownPayload(locationState.countdown)
+    ? locationState.countdown
+    : null;
 
-  const [question, setQuestion] = useState<QuestionData | null>(
-    initialQuestion
-  );
-  const [showQuiz, setShowQuiz] = useState(false);
+  const [question, setQuestion] = useState<QuestionData | null>(initialQuestion);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const isAdvancingRef = useRef(false);
   const currentRoundRef = useRef(initialQuestion?.round_number || 0);
   const lastQuestionIndexRef = useRef<number | null>(
     typeof initialQuestion?.index === "number" ? initialQuestion.index : null
   );
-  // We no longer track per-question answered state for host UI
 
   const { state } = useGameState(gameCode, { pollIntervalMs: 2000 });
+
+  const revealQuestion = useCallback((newQuestion: QuestionData) => {
+    setQuestion(newQuestion);
+    lastQuestionIndexRef.current =
+      typeof newQuestion.index === "number" ? newQuestion.index : null;
+    currentRoundRef.current = newQuestion.round_number;
+  }, []);
+
+  const {
+    showQuiz,
+    beginCountdown,
+    completeCountdown,
+    handleCountdownMessage,
+    handleQuestionMessage,
+    countdownLabel,
+    countdownSeconds,
+  } = useRoundCountdown<QuestionData>({
+    initialCountdown,
+    onRevealQuestion: revealQuestion,
+  });
 
   const navigateToRoundAnswers = useCallback(
     (roundNumber?: unknown) => {
@@ -127,7 +152,7 @@ export default function HostQuizView() {
   );
 
   useEffect(() => {
-    if (!gameCode || question) return;
+    if (!gameCode || question || !showQuiz) return;
 
     let cancelled = false;
 
@@ -135,29 +160,57 @@ export default function HostQuizView() {
       try {
         const currentQuestion = await fetchQuestion(gameCode);
         if (cancelled) return;
-        setQuestion(currentQuestion);
-        setShowQuiz(true);
-        currentRoundRef.current = currentQuestion.round_number;
-        lastQuestionIndexRef.current =
-          typeof currentQuestion.index === "number" ? currentQuestion.index : null;
+        handleQuestionMessage({
+          text: currentQuestion.text,
+          options: currentQuestion.options || [],
+          index: currentQuestion.index,
+          round_number: currentQuestion.round_number,
+          ends_at: currentQuestion.ends_at,
+        });
       } catch (err) {
         console.warn("Unable to load current question for host view:", err);
       }
     };
 
-    loadCurrentQuestion();
+    void loadCurrentQuestion();
 
     return () => {
       cancelled = true;
     };
-  }, [gameCode, question]);
+  }, [gameCode, handleQuestionMessage, question, showQuiz]);
+
+  useEffect(() => {
+    if (state?.status === "countdown" || state?.countdownEndsAt) {
+      beginCountdown({
+        round_number: state.roundNumber,
+        ends_at: state.countdownEndsAt ?? undefined,
+        is_sudden_death: false,
+      });
+      return;
+    }
+
+    if (state?.status === "in_round" || state?.status === "sudden_death") {
+      completeCountdown();
+    }
+  }, [
+    beginCountdown,
+    completeCountdown,
+    state?.countdownEndsAt,
+    state?.roundNumber,
+    state?.status,
+  ]);
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
+      if (msg.type === "countdown_started") {
+        handleCountdownMessage(msg.payload);
+        return;
+      }
+
       if (msg.type === "question_started") {
         if (!isQuestionData(msg.payload)) return;
         const newQuestion = msg.payload;
-        setQuestion({
+        handleQuestionMessage({
           text: newQuestion.text,
           options: newQuestion.options || [],
           index: newQuestion.index,
@@ -166,30 +219,17 @@ export default function HostQuizView() {
           time_remaining_ms: newQuestion.time_remaining_ms ?? newQuestion.timeRemainingMs,
           correct_index: newQuestion.correct_index ?? newQuestion.correctIndex,
         });
-
-        lastQuestionIndexRef.current =
-          typeof newQuestion.index === "number" ? newQuestion.index : null;
-
-        if (
-          newQuestion.index === 0 &&
-          newQuestion.round_number !== currentRoundRef.current
-        ) {
-          setShowQuiz(false); // Trigger countdown
-          currentRoundRef.current = newQuestion.round_number;
-        } else {
-          setShowQuiz(true); // Skip countdown
-        }
       }
+
       if (msg.type === "round_ended") {
-        console.log("Round ended - navigating to answer review");
         scheduleRoundAnswersNavigation(getRoundNumber(msg.payload));
       }
+
       if (msg.type === "sudden_death_eliminated") {
-        console.log("Sudden death ended - navigating to leaderboard");
         navigate(`/game/${encodeURIComponent(gameCode)}/leaderboard`);
       }
+
       if (msg.type === "game_finished") {
-        console.log("Game finished - navigating to winner page");
         navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
       }
     },
@@ -199,10 +239,7 @@ export default function HostQuizView() {
     if (isAdvancingRef.current) return;
 
     const hostToken = localStorage.getItem("hostToken");
-    if (!hostToken) {
-      console.error("Host token missing");
-      return;
-    }
+    if (!hostToken) return;
 
     try {
       isAdvancingRef.current = true;
@@ -223,18 +260,25 @@ export default function HostQuizView() {
         return;
       }
 
-      if (!result.sudden_death_in_progress) {
-        const nextQuestion = await fetchQuestion(gameCode);
-        setQuestion(nextQuestion);
-        lastQuestionIndexRef.current =
-          typeof nextQuestion.index === "number" ? nextQuestion.index : null;
+      if (result.countdown_started) {
+        beginCountdown({
+          round_number: result.round_number ?? 1,
+          is_sudden_death: result.is_sudden_death,
+          ends_at: result.ends_at,
+          seconds: result.seconds,
+        });
+        return;
+      }
 
-        if (result.next_round_started) {
-          setShowQuiz(false);
-          currentRoundRef.current = nextQuestion.round_number;
-        } else {
-          setShowQuiz(true);
-        }
+      if (!result.sudden_death_in_progress && !result.countdown_in_progress) {
+        const nextQuestion = await fetchQuestion(gameCode);
+        handleQuestionMessage({
+          text: nextQuestion.text,
+          options: nextQuestion.options || [],
+          index: nextQuestion.index,
+          round_number: nextQuestion.round_number,
+          ends_at: nextQuestion.ends_at,
+        });
       }
     } catch (err) {
       console.error("Error advancing question:", err);
@@ -243,14 +287,22 @@ export default function HostQuizView() {
       isAdvancingRef.current = false;
       setIsAdvancing(false);
     }
-  }, [gameCode, navigate, scheduleRoundAnswersNavigation]);
+  }, [
+    beginCountdown,
+    gameCode,
+    handleQuestionMessage,
+    navigate,
+    scheduleRoundAnswersNavigation,
+  ]);
 
   const handleNextQuestionRef = useRef(handleNextQuestion);
   handleNextQuestionRef.current = handleNextQuestion;
 
-  // Use synchronized timer - calculate ends_at from time_remaining_ms if needed
-  const endsAt = question?.ends_at || 
-    (question?.time_remaining_ms ? new Date(Date.now() + question.time_remaining_ms).toISOString() : null);
+  const endsAt =
+    question?.ends_at ||
+    (question?.time_remaining_ms
+      ? new Date(Date.now() + question.time_remaining_ms).toISOString()
+      : null);
   const timeLeft = useSyncedTimer(endsAt, 20);
   const correctIndex = question ? getCorrectIndex(question) : null;
   const revealAnswer = timeLeft === 0 && correctIndex !== null;
@@ -273,103 +325,98 @@ export default function HostQuizView() {
     return () => window.clearTimeout(timer);
   }, [timeLeft, isLastRegularQuestion]);
 
-  const handleCountdownComplete = () => {
-    setShowQuiz(true);
-  };
-
   const players = state?.players ?? [];
   const activePlayers = players.filter((p) => !p.eliminated);
+
+  if (!showQuiz) {
+    return (
+      <CountDown
+        seconds={countdownSeconds}
+        label={countdownLabel}
+        onComplete={completeCountdown}
+      />
+    );
+  }
 
   if (!question) {
     return (
       <div className="host-quiz-loading">
-        <p>Loading question...</p>
+        <p>Waiting for the first question...</p>
       </div>
     );
   }
 
   return (
-    <div>
-      {!showQuiz ? (
-        <CountDown onComplete={handleCountdownComplete} />
-      ) : (
-        <div className="host-quiz-view">
-          {/* Header */}
-          <div className="host-header">
-            <div className="host-title">
-              <h1>Host Control Panel</h1>
-              <span className="game-code">Game Code: {gameCode}</span>
-            </div>
-            <GameTimerPanel timeLeft={timeLeft} className="host-game-timer" />
-          </div>
+    <div className="host-quiz-view">
+      <div className="host-header">
+        <div className="host-title">
+          <h1>Host Control Panel</h1>
+          <span className="game-code">Game Code: {gameCode}</span>
+        </div>
+        <GameTimerPanel timeLeft={timeLeft} className="host-game-timer" />
+      </div>
 
-          {/* Question Display */}
-          <div className="question-section">
-            <div className="question-header">
-              <span className="question-number">
-                Question {(question.index ?? 0) + 1}
-              </span>
-              <span className="round-number">
-                Round {question.round_number ?? 1}
-              </span>
-            </div>
-            <div className="question-text">
-              <h2>{question.text}</h2>
-            </div>
-          </div>
+      <div className="question-section">
+        <div className="question-header">
+          <span className="question-number">
+            Question {(question.index ?? 0) + 1}
+          </span>
+          <span className="round-number">
+            Round {question.round_number ?? 1}
+          </span>
+        </div>
+        <div className="question-text">
+          <h2>{question.text}</h2>
+        </div>
+      </div>
 
-          {/* Options Display */}
-          <div className="options-grid">
-            {(question.options || []).map((option, idx) => (
-              <div
-                key={idx}
-                className={`option-card option-${idx} ${
-                  revealAnswer && idx === correctIndex ? "correct" : ""
-                }`}
-              >
-                <div className="option-letter">
-                  {String.fromCharCode(65 + idx)}
-                </div>
-                <div className="option-text">{option}</div>
-              </div>
-            ))}
+      <div className="options-grid">
+        {(question.options || []).map((option, idx) => (
+          <div
+            key={idx}
+            className={`option-card option-${idx} ${
+              revealAnswer && idx === correctIndex ? "correct" : ""
+            }`}
+          >
+            <div className="option-letter">{String.fromCharCode(65 + idx)}</div>
+            <div className="option-text">{option}</div>
           </div>
-          {revealAnswer && correctIndex !== null && (
-            <div className="correct-answer-banner">
-              Correct answer: {String.fromCharCode(65 + correctIndex)} — {question.options[correctIndex]}
-            </div>
-          )}
+        ))}
+      </div>
 
-          {/* Players Section */}
-          <div className="players-section">
-            <h3>Active Players ({activePlayers.length})</h3>
-            <div className="players-grid">
-              {activePlayers.map((player) => (
-                <div key={player.name} className="player-card">
-                  <div className="player-name">{player.name}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Control Buttons */}
-          <div className="host-controls">
-            <button
-              className="btn-next"
-              onClick={() => {
-                void handleNextQuestion();
-              }}
-              disabled={isAdvancing}
-            >
-              {isAdvancing
-                ? "Advancing..."
-                : isLastRegularQuestion
-                  ? "End Round →"
-                  : "Next Question →"}
-            </button>
-          </div>
+      {revealAnswer && correctIndex !== null && (
+        <div className="correct-answer-banner">
+          Correct answer: {String.fromCharCode(65 + correctIndex)} —{" "}
+          {question.options[correctIndex]}
         </div>
       )}
+
+      <div className="players-section">
+        <h3>Active Players ({activePlayers.length})</h3>
+        <div className="players-grid">
+          {activePlayers.map((player) => (
+            <div key={player.name} className="player-card">
+              <div className="player-name">{player.name}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="host-controls">
+        <button
+          className="btn-next"
+          onClick={() => {
+            void handleNextQuestion();
+          }}
+          disabled={isAdvancing}
+        >
+          {isAdvancing
+            ? "Advancing..."
+            : isLastRegularQuestion
+              ? "End Round →"
+              : "Next Question →"}
+        </button>
+      </div>
     </div>
   );
 }

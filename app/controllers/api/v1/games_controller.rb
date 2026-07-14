@@ -35,6 +35,7 @@ module Api
           round_number: @game.round_number,
           current_question_index: @game.current_question_index,
           time_remaining_ms: time_remaining_ms,
+          countdown_ends_at: @game.countdown_ends_at&.iso8601(3),
           players: players,
           sudden_death_participants: sd_participants
         })
@@ -117,13 +118,16 @@ module Api
           return render_api_error(code: "bad_setup", message: "Each round must have exactly 5 questions", status: 422)
         end
 
-        @game.update!(status: :in_round, round_number: 1, current_question_index: 0)
-        start_current_question!
-        ok({ started: true, round_number: @game.round_number, index: @game.current_question_index })
+        @game.update!(round_number: 1, current_question_index: 0)
+        begin_countdown!(mode: :normal)
       end
 
       # POST /api/v1/games/:code/host_next
       def host_next
+        if @game.countdown?
+          return render_api_error(code: "bad_state", message: "Countdown in progress", status: 422)
+        end
+
         unless @game.in_round? || @game.between_rounds? || @game.sudden_death?
           return render_api_error(code: "bad_state", message: "Not in round or between rounds", status: 422)
         end
@@ -143,11 +147,14 @@ module Api
             ok({ advanced: true, index: @game.current_question_index })
           end
         else
-          # between_rounds -> next round
-          @game.update!(status: :in_round, current_question_index: 0, round_number: @game.round_number + 1)
-          start_current_question!
+          # between_rounds -> next round with countdown
+          @game.update!(
+            current_question_index: 0,
+            round_number: @game.round_number + 1,
+            question_end_at: nil
+          )
           broadcast(:next_round_started, { round_number: @game.round_number })
-          ok({ next_round_started: true, round_number: @game.round_number })
+          begin_countdown!(mode: :normal)
         end
       end
 
@@ -188,6 +195,10 @@ module Api
 
       # GET /api/v1/games/:code/question
       def question
+        if countdown_active?
+          return render_api_error(code: "bad_state", message: "Countdown in progress", status: 422)
+        end
+
         return render_api_error(code: "bad_state", message: "No open question", status: 422) unless (@game.in_round? || @game.sudden_death?) && @game.question_end_at.present? && Time.current < @game.question_end_at
         q = current_question
         return render_api_error(code: "not_found", message: "Question not found", status: 404) unless q
@@ -264,54 +275,35 @@ module Api
             return ok(payload)
           end
 
-          # Eliminate the two lowest scorers for the round. If ties cross the
-          # elimination boundary (i.e. more tied players than slots), trigger
-          # sudden death among the tied players at the boundary to decide who to
-          # eliminate. Latency is still used only for leaderboard ordering.
-          num_eliminate = 2
+          # Eliminate the two lowest scorers for the round. Ties at the bottom of
+          # the leaderboard trigger sudden death among the tied group only.
           eliminated_names = []
           next_state = :between_rounds
           sd_player_names = []
           sd_eliminations_needed = 0
 
-          # Build a map of distinct scores in ascending order
-          distinct_scores = round_stats.map { |s| s[:round_score] }.uniq.sort
+          elimination = Games::RoundElimination.resolve(round_stats)
 
-          # If there is only one distinct score (everyone tied), trigger sudden
-          # death among all active players
-          if distinct_scores.size == 1
+          elimination.eliminated.each do |entry|
+            player = entry[:player]
+            next if player.eliminated?
+
+            player.update!(eliminated: true)
+            eliminated_names << entry[:name]
+          end
+
+          if elimination.sudden_death_players.any?
             next_state = :sudden_death
-            sd_ids = round_stats.map { |s| s[:player].id }
-            sd_eliminations_needed = [num_eliminate, sd_ids.size - 1].min
-            @game.update!(sudden_death_player_ids: sd_ids, current_question_index: 0, question_end_at: nil, sudden_death_attempts: 0, sudden_death_started_at: Time.current)
+            sd_ids = elimination.sudden_death_players.map { |entry| entry[:player].id }
+            sd_eliminations_needed = elimination.sudden_death_eliminations_needed
+            @game.update!(
+              sudden_death_player_ids: sd_ids,
+              current_question_index: 0,
+              question_end_at: nil,
+              sudden_death_attempts: 0,
+              sudden_death_started_at: Time.current
+            )
             sd_player_names = @game.players.where(id: sd_ids).order(:created_at).pluck(:name)
-          else
-            # Determine the threshold score that marks the elimination boundary
-            threshold_score = distinct_scores[[num_eliminate - 1, distinct_scores.size - 1].min]
-
-            below_threshold = round_stats.select { |s| s[:round_score] < threshold_score }
-            at_threshold = round_stats.select { |s| s[:round_score] == threshold_score }
-
-            needed_from_threshold = [num_eliminate - below_threshold.size, 0].max
-
-            if at_threshold.size > needed_from_threshold
-              # Tie at the boundary — sudden death among those tied at the
-              # threshold to decide which of them are eliminated
-              next_state = :sudden_death
-              sd_ids = at_threshold.map { |s| s[:player].id }
-              sd_eliminations_needed = needed_from_threshold
-              @game.update!(sudden_death_player_ids: sd_ids, current_question_index: 0, question_end_at: nil, sudden_death_attempts: 0, sudden_death_started_at: Time.current)
-              sd_player_names = @game.players.where(id: sd_ids).order(:created_at).pluck(:name)
-            else
-              # We can deterministically eliminate players_below + (some or all at_threshold)
-              losers = (below_threshold + at_threshold.first(needed_from_threshold)).map { |s| s[:player] }
-              losers.each do |loser|
-                unless loser.eliminated?
-                  loser.update!(eliminated: true)
-                end
-              end
-              eliminated_names = losers.map(&:name)
-            end
           end
 
           # If only one active non-host remains, finish game
@@ -519,19 +511,40 @@ module Api
       end
 
       def start_current_question!
-        q = current_question
-        raise ActiveRecord::RecordNotFound, "Question not found" unless q
-        ends_at = q.time_limit.seconds.from_now
-        new_status = @game.sudden_death? ? :sudden_death : :in_round
-        @game.update!(question_end_at: ends_at, status: new_status)
-        broadcast(:question_started, {
-          round_number: (@game.sudden_death? ? 5 : @game.round_number),
-          index: @game.current_question_index,
-          text: q.text,
-          options: q.options,
-          ends_at: ends_at.iso8601(3)
+        Games::QuestionLauncher.new(@game).start_current_question!
+      end
+
+      def begin_countdown!(mode: :normal)
+        ends_at = COUNTDOWN_SECONDS.seconds.from_now
+        updates = { countdown_ends_at: ends_at, question_end_at: nil }
+        updates[:status] = :countdown if mode == :normal
+
+        @game.update!(updates)
+
+        payload = {
+          round_number: mode == :sudden_death ? 5 : @game.round_number,
+          is_sudden_death: mode == :sudden_death,
+          ends_at: ends_at.iso8601(3),
+          seconds: COUNTDOWN_SECONDS
+        }
+
+        broadcast(:countdown_started, payload)
+        OpenQuestionAfterCountdownJob.set(wait: COUNTDOWN_SECONDS.seconds).perform_later(@game.id, mode.to_s)
+
+        ok({
+          countdown_started: true,
+          round_number: payload[:round_number],
+          is_sudden_death: payload[:is_sudden_death],
+          ends_at: payload[:ends_at],
+          seconds: COUNTDOWN_SECONDS
         })
       end
+
+      def countdown_active?
+        @game.countdown? || (@game.countdown_ends_at.present? && Time.current < @game.countdown_ends_at)
+      end
+
+      COUNTDOWN_SECONDS = 3
 
   # Sudden-death driver: uses Round 5 questions and eliminates per rules
       def handle_sudden_death_next
@@ -565,7 +578,12 @@ module Api
 
         # Case 2: Question just finished or first call
         if attempts < group_questions.size
-          # Open next question
+          if attempts == 0 && !countdown_active?
+            return begin_countdown!(mode: :sudden_death)
+          end
+
+          return ok({ countdown_in_progress: true }) if countdown_active?
+
           @game.update!(current_question_index: attempts) if @game.current_question_index != attempts
           @game.increment!(:sudden_death_attempts)
           start_current_question!

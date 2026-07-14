@@ -137,6 +137,13 @@ export default function PlayerRoundAnswersPage() {
         return;
       }
 
+      if (msg.type === "countdown_started" && isRecord(msg.payload)) {
+        navigate(`/game/${encodeURIComponent(gameCode)}/question`, {
+          state: { countdown: msg.payload },
+        });
+        return;
+      }
+
       if (msg.type === "question_started" && isRecord(msg.payload)) {
         navigate(`/game/${encodeURIComponent(gameCode)}/question`, {
           state: { question: msg.payload },

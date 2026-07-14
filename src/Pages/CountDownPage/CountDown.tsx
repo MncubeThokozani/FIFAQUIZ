@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 type Props = {
   seconds?: number;
   onComplete?: () => void;
+  label?: string;
 };
 
-export default function CountDown({ seconds = 3, onComplete }: Props) {
+export default function CountDown({ seconds = 3, onComplete, label = "NEXT ROUND" }: Props) {
   const [secondsRemaining, setSecondsRemaining] = useState<number>(seconds);
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function CountDown({ seconds = 3, onComplete }: Props) {
           <h1 className="countdown-heading">FIFA Quiz</h1>
         </div>
 
-        <p className="next-round">NEXT ROUND</p>
+        <p className="next-round">{label}</p>
         <hr className="countdown-divider" />
 
         <div className="countdown">{secondsRemaining}</div>

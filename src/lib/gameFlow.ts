@@ -1,6 +1,34 @@
-import { SUDDEN_DEATH_QUESTION_ROUND_NUMBER } from "../constants/game";
+import { SUDDEN_DEATH_QUESTION_ROUND_NUMBER, ROUND_COUNTDOWN_SECONDS } from "../constants/game";
 
 export type SuddenDeathParticipant = string | { name?: unknown };
+
+export type CountdownStartedPayload = {
+  round_number: number;
+  is_sudden_death?: boolean;
+  ends_at?: string;
+  seconds?: number;
+};
+
+export function isCountdownPayload(value: unknown): value is CountdownStartedPayload {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    typeof (value as CountdownStartedPayload).round_number === "number"
+  );
+}
+
+export function getCountdownSeconds(payload?: CountdownStartedPayload | null): number {
+  if (payload?.seconds && payload.seconds > 0) return payload.seconds;
+  return ROUND_COUNTDOWN_SECONDS;
+}
+
+export function getQuizPath(gameCode: string): string {
+  return `/game/${encodeURIComponent(gameCode)}/question`;
+}
+
+export function getHostQuizPath(gameCode: string): string {
+  return `/game/${encodeURIComponent(gameCode)}/host`;
+}
 
 export function isSuddenDeathQuestionRound(roundNumber: unknown): boolean {
   return roundNumber === SUDDEN_DEATH_QUESTION_ROUND_NUMBER;
@@ -108,10 +136,14 @@ export function isPlayerEliminatedInState(
 
 export function isSuddenDeathResult(
   roundNumber: unknown,
-  suddenDeathPlayers: unknown
+  suddenDeathPlayers?: unknown,
+  nextState?: unknown
 ): boolean {
-  return (
-    isSuddenDeathQuestionRound(roundNumber) ||
-    (Array.isArray(suddenDeathPlayers) && suddenDeathPlayers.length > 0)
-  );
+  // While sudden death is pending or in progress, keep showing the regular round leaderboard.
+  if (nextState === "sudden_death") return false;
+  if (Array.isArray(suddenDeathPlayers) && suddenDeathPlayers.length > 0) {
+    return false;
+  }
+
+  return isSuddenDeathQuestionRound(roundNumber);
 }

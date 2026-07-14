@@ -3,6 +3,13 @@ import styles from "./PlayerLobbyPage.module.css";
 import { useNavigate, useParams } from "react-router-dom";
 import { useGameState } from "../AdminLobbyPage/hooks/useGameState";
 import { useGameChannel } from "../../hooks/useGameChannel";
+import {
+  getEliminatedPath,
+  getQuizPath,
+  getStoredPlayerName,
+  isCountdownPayload,
+  isPlayerEliminatedInState,
+} from "../../lib/gameFlow";
 import Lottie from "lottie-react";
 type LottieData = object;
 
@@ -24,24 +31,21 @@ function PlayerLobbyPage({
   const navigate = useNavigate();
   const { state, reload } = useGameState(gameCode, { pollIntervalMs: 3000 });
   const gameStatus = state?.status;
-  const amHost = localStorage.getItem("amHost") === "true";
 
   useGameChannel(gameCode, {
     onConnected: () => {
-      console.log("WS connected for game", gameCode);
       reload();
     },
     onMessage: (msg) => {
-      console.log("GameChannel message:", msg);
       if (!msg?.type) return;
-      
-      if (msg.type === "question_started") {
-        console.log("Received question_started broadcast. Navigating to quiz.");
-        navigate(`/game/${encodeURIComponent(gameCode)}/question`, {
-          state: { question: msg.payload },
+
+      if (msg.type === "countdown_started" && isCountdownPayload(msg.payload)) {
+        navigate(getQuizPath(gameCode), {
+          state: { countdown: msg.payload },
         });
+        return;
       }
-      
+
       if (
         msg.type === "player_joined" ||
         msg.type === "player_ready" ||
@@ -53,22 +57,29 @@ function PlayerLobbyPage({
   });
 
   useEffect(() => {
-    if (!gameStatus) return;
-    console.log(
-      `Polling state update: status=${gameStatus}, amHost=${amHost}`
-    );
-    
-    if (gameStatus !== "lobby") {
-      console.log(
-        `Game status changed to ${gameStatus}. Navigating to quiz.`
-      );
-      navigate(`/game/${encodeURIComponent(gameCode)}/question`);
+    if (!state) return;
+
+    const me = getStoredPlayerName();
+    if (isPlayerEliminatedInState(me, state.players)) {
+      navigate(getEliminatedPath(gameCode), { replace: true });
+      return;
     }
-  }, [gameStatus, gameCode, navigate, amHost]);
+
+    if (gameStatus === "countdown") {
+      navigate(getQuizPath(gameCode), {
+        state: {
+          countdown: {
+            round_number: state.roundNumber,
+            ends_at: state.countdownEndsAt ?? undefined,
+          },
+        },
+      });
+    }
+  }, [gameCode, gameStatus, navigate, state]);
 
   useEffect(() => {
     let isActive = true;
-    
+
     (async () => {
       try {
         if (lottieUrl) {
@@ -88,15 +99,15 @@ function PlayerLobbyPage({
         console.warn(error);
       }
     })();
-    
+
     return () => {
       isActive = false;
     };
   }, [lottieUrl]);
 
   return (
-    <div 
-      className={styles["player-lobby"]} 
+    <div
+      className={styles["player-lobby"]}
       style={{ background: backgroundColor }}
     >
       <p className={styles["lobby-message"]}>{message}</p>

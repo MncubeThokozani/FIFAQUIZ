@@ -28,6 +28,7 @@ ActiveRecord::Schema[8.0].define(version: 2025_10_15_145508) do
     t.integer "sd_offset", default: 0, null: false
     t.integer "sudden_death_attempts", default: 0, null: false
     t.datetime "sudden_death_started_at"
+    t.datetime "countdown_ends_at"
     t.index ["code"], name: "index_games_on_code", unique: true
     t.index ["host_token"], name: "index_games_on_host_token", unique: true
     t.index ["id"], name: "index_games_on_id", unique: true

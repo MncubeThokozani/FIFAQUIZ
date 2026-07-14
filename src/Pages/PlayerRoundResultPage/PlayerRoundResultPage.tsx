@@ -8,6 +8,7 @@ import { useGameChannel } from "../../hooks/useGameChannel";
 import { fetchFinalResults } from "../AdminLobbyPage/services/games.service";
 import {
   getEliminatedPath,
+  getQuizPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
   isPlayerEliminated,
@@ -182,8 +183,25 @@ export default function PlayerRoundResultPage() {
         console.debug("Unable to inspect sudden-death broadcast payload:", err);
       }
 
+      if (msg.type === "countdown_started") {
+        const me = playerName || getStoredPlayerName();
+        if (isPlayerEliminated(me, data?.eliminated_names)) {
+          navigate(getEliminatedPath(gameCode), { replace: true });
+          return;
+        }
+
+        navigate(getQuizPath(gameCode), {
+          state: { countdown: msg.payload },
+        });
+        return;
+      }
+
       if (msg.type === "question_started") {
-        if (isEliminated) {
+        const me = playerName || getStoredPlayerName();
+        if (
+          isPlayerEliminated(me, data?.eliminated_names) ||
+          isPlayerEliminated(me, getSuddenDeathEliminatedNames(msg.payload))
+        ) {
           navigate(getEliminatedPath(gameCode), { replace: true });
           return;
         }
@@ -562,7 +580,8 @@ export default function PlayerRoundResultPage() {
         if (
           gameState?.status === "between_rounds" ||
           gameState?.status === "round_ended" ||
-          gameState?.status === "results_available"
+          gameState?.status === "results_available" ||
+          gameState?.status === "sudden_death"
         ) {
           console.log("Game state indicates results available, fetching...");
           await fetchResultsFromAPI();
@@ -608,12 +627,13 @@ export default function PlayerRoundResultPage() {
           if (
             st === "between_rounds" ||
             st === "round_ended" ||
-            st === "results_available"
+            st === "results_available" ||
+            st === "sudden_death"
           ) {
             console.log("Watchdog: state indicates results available. Forcing fetch...");
             await fetchResultsFromAPI();
           } else if (st === "finished") {
-            if (isSuddenDeathResult(s?.roundNumber, data?.sudden_death_players)) {
+            if (isSuddenDeathQuestionRound(s?.roundNumber)) {
               console.log("Watchdog: game finished after sudden death, fetching sudden death results...");
               await fetchSuddenDeathResults();
             } else {
@@ -733,7 +753,8 @@ export default function PlayerRoundResultPage() {
   // Detect if we're showing sudden death results
   const isShowingSuddenDeathResults = isSuddenDeathResult(
     data?.round_number ?? data?.round,
-    data?.sudden_death_players
+    data?.sudden_death_players,
+    data?.next_state
   );
   
   const topThree = data.leaderboard.slice(0, 3);

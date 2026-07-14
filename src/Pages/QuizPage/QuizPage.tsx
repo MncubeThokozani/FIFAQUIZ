@@ -3,6 +3,7 @@ import { useLocation, useParams, useNavigate } from "react-router-dom";
 import CountDown from "../CountDownPage/CountDown";
 import QuizScreen from "../PlayerQuestionLobby/QuizScreen";
 import { useGameChannel } from "../../hooks/useGameChannel";
+import { useRoundCountdown } from "../../hooks/useRoundCountdown";
 import {
   fetchQuestion,
   submitAnswer,
@@ -13,14 +14,20 @@ import {
   getEliminatedPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
+  isCountdownPayload,
   isPlayerEliminated,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
+  type CountdownStartedPayload,
 } from "../../lib/gameFlow";
 import { ROUND_END_NAVIGATION_DELAY_MS } from "../../constants/game";
 
-type LocationState = { question?: QuestionResponseDTO };
+type LocationState = {
+  question?: QuestionResponseDTO;
+  countdown?: CountdownStartedPayload;
+};
+
 type QuestionSyncSource = "socket" | "fetch";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,59 +75,43 @@ export default function QuizPage() {
   const initialQuestion = isQuestionPayload(locState.question)
     ? locState.question
     : null;
+  const initialCountdown = isCountdownPayload(locState.countdown)
+    ? locState.countdown
+    : null;
 
   const [question, setQuestion] = useState<QuestionResponseDTO | null>(
     initialQuestion
   );
-  const [showQuiz, setShowQuiz] = useState(() => {
-    if (!initialQuestion) return false;
-    return (
-      initialQuestion.index > 0 ||
-      isSuddenDeathQuestionRound(initialQuestion.round_number)
-    );
-  });
   const [hasSubmitted, setHasSubmitted] = useState(false);
-  const [sdQuestionCount, setSdQuestionCount] = useState(0);
   const [playerName, setPlayerName] = useState<string>("");
   const questionRef = useRef<QuestionResponseDTO | null>(initialQuestion);
   const currentRoundRef = useRef(initialQuestion?.round_number ?? 0);
   const syncInFlightRef = useRef(false);
 
-  const acceptQuestion = useCallback(
-    (newQuestion: QuestionResponseDTO, source: QuestionSyncSource) => {
-      const previousQuestion = questionRef.current;
+  const revealQuestion = useCallback((newQuestion: QuestionResponseDTO) => {
+    if (getQuestionKey(questionRef.current) === getQuestionKey(newQuestion)) {
+      return;
+    }
 
-      if (getQuestionKey(previousQuestion) === getQuestionKey(newQuestion)) {
-        return;
-      }
+    questionRef.current = newQuestion;
+    setQuestion(newQuestion);
+    setHasSubmitted(false);
+    currentRoundRef.current = newQuestion.round_number;
+  }, []);
 
-      const previousRound = currentRoundRef.current;
-      questionRef.current = newQuestion;
-      setQuestion(newQuestion);
-      setHasSubmitted(false);
-
-      if (isSuddenDeathQuestionRound(newQuestion.round_number)) {
-        setSdQuestionCount((prev) => prev + 1);
-        setShowQuiz(true);
-        return;
-      }
-
-      setSdQuestionCount(0);
-
-      if (
-        source === "socket" &&
-        newQuestion.index === 0 &&
-        newQuestion.round_number !== previousRound
-      ) {
-        setShowQuiz(false);
-      } else {
-        setShowQuiz(true);
-      }
-
-      currentRoundRef.current = newQuestion.round_number;
-    },
-    []
-  );
+  const {
+    countdown,
+    showQuiz,
+    beginCountdown,
+    completeCountdown,
+    handleCountdownMessage,
+    handleQuestionMessage,
+    countdownLabel,
+    countdownSeconds,
+  } = useRoundCountdown<QuestionResponseDTO>({
+    initialCountdown,
+    onRevealQuestion: revealQuestion,
+  });
 
   const ensureSuddenDeathAccess = useCallback(
     async (newQuestion: QuestionResponseDTO): Promise<boolean> => {
@@ -130,7 +121,6 @@ export default function QuizPage() {
 
         if (isPlayerEliminatedInState(me, state.players)) {
           sessionStorage.setItem("inSuddenDeath", "false");
-          setShowQuiz(false);
           navigate(getEliminatedPath(gameCode), { replace: true });
           return false;
         }
@@ -144,12 +134,9 @@ export default function QuizPage() {
         }
       } catch {
         if (!isSuddenDeathQuestionRound(newQuestion.round_number)) return true;
-        // Treat an eligibility lookup failure as not eligible; the state poll
-        // below will recover when the server is reachable again.
       }
 
       sessionStorage.setItem("inSuddenDeath", "false");
-      setShowQuiz(false);
       navigate(`/game/${encodeURIComponent(gameCode)}/sudden-death-wait`);
       return false;
     },
@@ -157,11 +144,11 @@ export default function QuizPage() {
   );
 
   const syncQuestion = useCallback(
-    async (newQuestion: QuestionResponseDTO, source: QuestionSyncSource) => {
+    async (newQuestion: QuestionResponseDTO, _source: QuestionSyncSource) => {
       if (!(await ensureSuddenDeathAccess(newQuestion))) return;
-      acceptQuestion(newQuestion, source);
+      handleQuestionMessage(newQuestion);
     },
-    [acceptQuestion, ensureSuddenDeathAccess]
+    [ensureSuddenDeathAccess, handleQuestionMessage]
   );
 
   const syncGameProgress = useCallback(async () => {
@@ -169,6 +156,26 @@ export default function QuizPage() {
 
     try {
       const state = await fetchGameState(gameCode);
+      const me = getStoredPlayerName();
+
+      if (isPlayerEliminatedInState(me, state.players)) {
+        sessionStorage.setItem("inSuddenDeath", "false");
+        navigate(getEliminatedPath(gameCode), { replace: true });
+        return;
+      }
+
+      if (state.status === "countdown" || state.countdownEndsAt) {
+        beginCountdown({
+          round_number: state.roundNumber,
+          ends_at: state.countdownEndsAt ?? undefined,
+          is_sudden_death: false,
+        });
+        return;
+      }
+
+      if (state.status === "in_round" || state.status === "sudden_death") {
+        completeCountdown();
+      }
 
       if (state.status === "between_rounds") {
         const roundNumber = state.roundNumber;
@@ -186,38 +193,29 @@ export default function QuizPage() {
       }
 
       if (state.status === "sudden_death") {
-        const me = (
-          sessionStorage.getItem("playerName") ||
-          localStorage.getItem("playerName") ||
-          ""
-        )
-          .toString()
-          .trim()
-          .toLowerCase();
-
         if (!isPlayerInSuddenDeath(me, state.suddenDeathParticipants)) {
           sessionStorage.setItem("inSuddenDeath", "false");
-          setShowQuiz(false);
           navigate(`/game/${encodeURIComponent(gameCode)}/sudden-death-wait`);
         }
       }
     } catch {
       // Keep the current screen during transient sync failures.
     }
-  }, [gameCode, navigate]);
+  }, [beginCountdown, completeCountdown, gameCode, navigate]);
 
-  // Use the WebSocket hook
   useGameChannel(gameCode, {
     onMessage: (msg) => {
+      if (msg.type === "countdown_started") {
+        handleCountdownMessage(msg.payload);
+        return;
+      }
+
       if (msg.type === "question_started") {
         if (!isQuestionPayload(msg.payload)) return;
-        const newQuestion = msg.payload;
-        void syncQuestion(newQuestion, "socket");
+        void syncQuestion(msg.payload, "socket");
       }
 
       if (msg.type === "round_ended") {
-        console.log("Round ended - navigating to answer review");
-        setSdQuestionCount(0); // Reset SD counter
         const roundNumber = isRecord(msg.payload)
           ? (typeof msg.payload.round_number === "number"
               ? msg.payload.round_number
@@ -232,8 +230,6 @@ export default function QuizPage() {
       }
 
       if (msg.type === "sudden_death_eliminated" || msg.type === "sudden_death_complete") {
-        console.log("SD elimination - refreshing player state");
-        setSdQuestionCount(0);
         sessionStorage.setItem("inSuddenDeath", "false");
         const eliminatedNames = getSuddenDeathEliminatedNames(msg.payload);
         if (isPlayerEliminated(getStoredPlayerName(), eliminatedNames)) {
@@ -245,15 +241,13 @@ export default function QuizPage() {
     },
   });
 
-  // Keep the player synced to the host's canonical current question. This also
-  // fixes refreshes where React Router restores stale location state.
   useEffect(() => {
-    if (!gameCode) return;
+    if (!gameCode || countdown) return;
 
     let cancelled = false;
 
     const pollQuestion = async () => {
-      if (syncInFlightRef.current) return;
+      if (syncInFlightRef.current || !showQuiz) return;
       syncInFlightRef.current = true;
       try {
         const data = await fetchQuestion(gameCode);
@@ -275,9 +269,8 @@ export default function QuizPage() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [gameCode, syncGameProgress, syncQuestion]);
+  }, [countdown, gameCode, showQuiz, syncGameProgress, syncQuestion]);
 
-  // Load player name for display during questions
   useEffect(() => {
     const storedName =
       sessionStorage.getItem("playerName") ??
@@ -286,30 +279,14 @@ export default function QuizPage() {
     setPlayerName(storedName);
   }, []);
 
-  const handleCountdownComplete = () => {
-    setShowQuiz(true);
-  };
-
   const handleSubmitAnswer = async (selectedIndex: number | null) => {
-    if (hasSubmitted) {
-      console.log("Already submitted answer for this question");
-      return;
-    }
-
-    if (selectedIndex === null) {
-      console.log("No answer selected");
-      return;
-    }
+    if (hasSubmitted || !question) return;
+    if (selectedIndex === null) return;
 
     const playerId = sessionStorage.getItem("playerId");
     const reconnectToken = sessionStorage.getItem("reconnectToken");
+    if (!playerId || !reconnectToken) return;
 
-    if (!playerId || !reconnectToken) {
-      console.error("Player credentials not found");
-      return;
-    }
-
-    // Optimistic UI: mark as submitted immediately to avoid UI delay
     setHasSubmitted(true);
     try {
       await submitAnswer(
@@ -318,71 +295,60 @@ export default function QuizPage() {
         reconnectToken,
         selectedIndex
       );
-      console.log("Answer submitted successfully:", selectedIndex);
-
-      // In SD, show waiting message after submission
-      if (isSuddenDeathQuestionRound(question?.round_number)) {
-        console.log(`SD Question ${sdQuestionCount} of 3 submitted`);
-      }
     } catch (err: unknown) {
-      // Revert optimistic update on failure
       setHasSubmitted(false);
-      const msg = getErrorMessage(err, "Failed to submit answer");
-      console.error("Failed to submit answer:", msg);
-      alert(`Failed to submit: ${msg}`);
+      alert(`Failed to submit: ${getErrorMessage(err, "Failed to submit answer")}`);
     }
   };
+
+  if (!showQuiz) {
+    return (
+      <CountDown
+        seconds={countdownSeconds}
+        label={countdownLabel}
+        onComplete={completeCountdown}
+      />
+    );
+  }
 
   if (!question) {
     return (
       <div className="p-4 text-muted">
-        Waiting for host to start the question...
+        Waiting for the first question...
       </div>
     );
   }
 
-  const questionText = question.text ?? "Question Text Missing";
   const questionIndex = typeof question.index === "number" ? question.index : 0;
-  const questionOptions = question.options ?? [];
-  const roundNumber = question.round_number ?? 1;
-  const endsAt = question.ends_at ?? null;
-
-  const questionData = {
-    question: questionText,
-    options: questionOptions,
-    round_number: roundNumber,
-    ends_at: endsAt,
-  };
 
   return (
     <div>
-      {!showQuiz ? (
-        <CountDown onComplete={handleCountdownComplete} />
-      ) : (
-        <>
-          {playerName && (
-            <div
-              style={{
-                position: "fixed",
-                top: 12,
-                left: 16,
-                color: "#FFFFFF",
-                fontWeight: 900,
-                zIndex: 1000,
-              }}
-            >
-              {playerName}
-            </div>
-          )}
-          <QuizScreen
-            key={`q-${roundNumber}-${questionIndex}`}
-            questionData={questionData}
-            questionNumber={questionIndex + 1}
-            onNext={handleSubmitAnswer}
-            hasSubmitted={hasSubmitted}
-          />
-        </>
+      {playerName && (
+        <div
+          style={{
+            position: "fixed",
+            top: 12,
+            left: 16,
+            color: "#FFFFFF",
+            fontWeight: 900,
+            zIndex: 1000,
+          }}
+        >
+          {playerName}
+        </div>
       )}
+      <QuizScreen
+        key={`q-${question.round_number}-${questionIndex}`}
+        questionData={{
+          question: question.text ?? "Question Text Missing",
+          options: question.options ?? [],
+          round_number: question.round_number ?? 1,
+          ends_at: question.ends_at ?? null,
+        }}
+        questionNumber={questionIndex + 1}
+        onNext={handleSubmitAnswer}
+        hasSubmitted={hasSubmitted}
+      />
     </div>
   );
 }
