@@ -7,18 +7,46 @@ function stripTrailingSlashes(value: string): string {
 
 function toCableUrl(apiBaseUrl: string): string {
   const cableBaseUrl = apiBaseUrl.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
-  return `${cableBaseUrl}/cable`;
+  return `${stripTrailingSlashes(cableBaseUrl)}/cable`;
 }
 
 function isDeprecatedKoyebUrl(value: string): boolean {
   return value.includes("koyeb.app");
 }
 
+function normalizeHttpApiUrl(value: string): string {
+  let normalized = stripTrailingSlashes(value);
+
+  if (normalized.endsWith("/cable")) {
+    normalized = normalized.slice(0, -"/cable".length);
+  }
+
+  if (normalized.startsWith("wss://")) {
+    return normalized.replace(/^wss:/, "https:");
+  }
+
+  if (normalized.startsWith("ws://")) {
+    return normalized.replace(/^ws:/, "http:");
+  }
+
+  return normalized;
+}
+
+function normalizeCableUrl(value: string, apiBaseUrl: string): string {
+  const normalized = stripTrailingSlashes(value);
+
+  if (normalized.startsWith("wss://") || normalized.startsWith("ws://")) {
+    return normalized.endsWith("/cable") ? normalized : `${normalized}/cable`;
+  }
+
+  return toCableUrl(normalizeHttpApiUrl(normalized || apiBaseUrl));
+}
+
 function resolveApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
 
   if (configured && !isDeprecatedKoyebUrl(configured)) {
-    return stripTrailingSlashes(configured);
+    return normalizeHttpApiUrl(configured);
   }
 
   return import.meta.env.DEV ? LOCAL_API_BASE_URL : REMOTE_API_BASE_URL;
@@ -28,7 +56,7 @@ function resolveActionCableUrl(apiBaseUrl: string): string {
   const configured = import.meta.env.VITE_ACTION_CABLE_URL;
 
   if (configured && !isDeprecatedKoyebUrl(configured)) {
-    return stripTrailingSlashes(configured);
+    return normalizeCableUrl(configured, apiBaseUrl);
   }
 
   return toCableUrl(apiBaseUrl);
