@@ -20,6 +20,7 @@ import {
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
+  isCountdownExpired,
   type CountdownStartedPayload,
 } from "../../lib/gameFlow";
 import { ROUND_END_NAVIGATION_DELAY_MS } from "../../constants/game";
@@ -168,6 +169,17 @@ export default function QuizPage() {
       }
 
       if (state.status === "countdown" || state.countdownEndsAt) {
+        if (isCountdownExpired(state.countdownEndsAt)) {
+          completeCountdown();
+          try {
+            const data = await fetchQuestion(gameCode);
+            await syncQuestion(data, "fetch");
+          } catch {
+            // Server may still be opening the question; polling will retry.
+          }
+          return;
+        }
+
         beginCountdown({
           round_number: state.roundNumber,
           ends_at: state.countdownEndsAt ?? undefined,
@@ -178,6 +190,14 @@ export default function QuizPage() {
 
       if (state.status === "in_round" || state.status === "sudden_death") {
         completeCountdown();
+        if (!questionRef.current) {
+          try {
+            const data = await fetchQuestion(gameCode);
+            await syncQuestion(data, "fetch");
+          } catch {
+            // Polling will retry.
+          }
+        }
       }
 
       if (state.status === "between_rounds") {
@@ -204,7 +224,7 @@ export default function QuizPage() {
     } catch {
       // Keep the current screen during transient sync failures.
     }
-  }, [beginCountdown, completeCountdown, gameCode, navigate]);
+  }, [beginCountdown, completeCountdown, gameCode, navigate, syncQuestion]);
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {

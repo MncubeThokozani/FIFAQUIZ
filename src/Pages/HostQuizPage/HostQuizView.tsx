@@ -9,6 +9,7 @@ import GameTimerPanel from "../../components/GameTimerPanel/GameTimerPanel";
 import { fetchQuestion, hostNext } from "../AdminLobbyPage/services/games.service";
 import {
   isCountdownPayload,
+  isCountdownExpired,
   isSuddenDeathQuestionRound,
   type CountdownStartedPayload,
 } from "../../lib/gameFlow";
@@ -183,6 +184,11 @@ export default function HostQuizView() {
 
   useEffect(() => {
     if (state?.status === "countdown" || state?.countdownEndsAt) {
+      if (isCountdownExpired(state.countdownEndsAt)) {
+        completeCountdown();
+        return;
+      }
+
       beginCountdown({
         round_number: state.roundNumber,
         ends_at: state.countdownEndsAt ?? undefined,

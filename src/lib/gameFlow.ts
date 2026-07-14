@@ -22,6 +22,12 @@ export function getCountdownSeconds(payload?: CountdownStartedPayload | null): n
   return ROUND_COUNTDOWN_SECONDS;
 }
 
+export function isCountdownExpired(endsAt?: string | null): boolean {
+  if (!endsAt) return false;
+  const endsAtMs = new Date(endsAt).getTime();
+  return Number.isFinite(endsAtMs) && endsAtMs <= Date.now();
+}
+
 export function getQuizPath(gameCode: string): string {
   return `/game/${encodeURIComponent(gameCode)}/question`;
 }

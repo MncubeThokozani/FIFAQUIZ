@@ -23,6 +23,8 @@ services:
         sync: false
       - key: WEB_CONCURRENCY
         value: "2"
+      - key: SOLID_QUEUE_IN_PUMA
+        value: "true"
       # If you add a Redis instance on Render, also add:
       # - key: REDIS_URL
       #   sync: false

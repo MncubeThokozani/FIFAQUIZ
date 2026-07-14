@@ -16,6 +16,7 @@ module Api
       # GET /api/v1/games/:code/state
       # Safe public state (no answers/scores mid-round)
       def state
+        ensure_countdown_completed!
         players = @game.players.order(:created_at).map { |p| { name: p.name, eliminated: p.eliminated, is_host: p.is_host, ready: (p.respond_to?(:ready) ? p.ready : false) } }
         time_remaining_ms = if @game.question_end_at
           [ (@game.question_end_at - Time.current) * 1000, 0 ].max.to_i
@@ -197,6 +198,8 @@ module Api
 
       # GET /api/v1/games/:code/question
       def question
+        ensure_countdown_completed!
+
         if countdown_active?
           return render_api_error(code: "bad_state", message: "Countdown in progress", status: 422)
         end
@@ -545,7 +548,23 @@ module Api
       end
 
       def countdown_active?
-        @game.countdown? || (@game.countdown_ends_at.present? && Time.current < @game.countdown_ends_at)
+        @game.countdown_ends_at.present? && Time.current < @game.countdown_ends_at
+      end
+
+      def countdown_overdue?
+        return false unless @game.countdown_ends_at.present?
+        return false if Time.current < @game.countdown_ends_at
+        return false if @game.question_end_at.present? && Time.current < @game.question_end_at
+
+        true
+      end
+
+      def ensure_countdown_completed!
+        return unless countdown_overdue?
+
+        mode = @game.sudden_death? ? "sudden_death" : "normal"
+        Games::CountdownCompletion.new(@game, mode: mode).call
+        @game.reload
       end
 
       COUNTDOWN_SECONDS = 3
