@@ -5,7 +5,11 @@ import { useGameState } from "./hooks/useGameState";
 import { useNavigate } from "react-router-dom";
 import { hostStart } from "./services/games.service";
 import { useGameChannel } from "../../hooks/useGameChannel";
-import { getHostQuizPath, isCountdownPayload } from "../../lib/gameFlow";
+import {
+  getCountdownPath,
+  getHostQuizPath,
+  isCountdownPayload,
+} from "../../lib/gameFlow";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 
 function LobbyScreen() {
@@ -22,9 +26,7 @@ function LobbyScreen() {
   useGameChannel(gameCode, {
     onMessage: (msg) => {
       if (msg.type === "countdown_started" && isCountdownPayload(msg.payload)) {
-        navigate(getHostQuizPath(gameCode), {
-          state: { countdown: msg.payload },
-        });
+        navigate(getCountdownPath(gameCode, true));
         return;
       }
 
@@ -61,18 +63,11 @@ function LobbyScreen() {
       setIsStarting(true);
       const result = await hostStart(gameCode, hostToken);
 
-      navigate(getHostQuizPath(gameCode), {
-        state: result.countdown_started
-          ? {
-              countdown: {
-                round_number: result.round_number ?? 1,
-                is_sudden_death: result.is_sudden_death,
-                ends_at: result.ends_at,
-                seconds: result.seconds,
-              },
-            }
-          : undefined,
-      });
+      navigate(
+        result.countdown_started
+          ? getCountdownPath(gameCode, true)
+          : getHostQuizPath(gameCode)
+      );
       void syncScreens();
     } catch (err: unknown) {
       const error = err as {

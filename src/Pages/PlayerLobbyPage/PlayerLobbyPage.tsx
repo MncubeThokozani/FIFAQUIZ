@@ -5,7 +5,7 @@ import { useGameState } from "../AdminLobbyPage/hooks/useGameState";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import {
   getEliminatedPath,
-  getQuizPath,
+  getCountdownPath,
   getStoredPlayerName,
   isCountdownPayload,
   isPlayerEliminatedInState,
@@ -42,9 +42,7 @@ function PlayerLobbyPage({
       if (!msg?.type) return;
 
       if (msg.type === "countdown_started" && isCountdownPayload(msg.payload)) {
-        navigate(getQuizPath(gameCode), {
-          state: { countdown: msg.payload },
-        });
+        navigate(getCountdownPath(gameCode, false));
         return;
       }
 
@@ -68,14 +66,7 @@ function PlayerLobbyPage({
     }
 
     if (gameStatus === "countdown") {
-      navigate(getQuizPath(gameCode), {
-        state: {
-          countdown: {
-            round_number: state.roundNumber,
-            ends_at: state.countdownEndsAt ?? undefined,
-          },
-        },
-      });
+      navigate(getCountdownPath(gameCode, false));
     }
   }, [gameCode, gameStatus, navigate, state]);
 

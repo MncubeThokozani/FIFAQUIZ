@@ -30,8 +30,6 @@ type LocationState = {
   countdown?: CountdownStartedPayload;
 };
 
-type QuestionSyncSource = "socket" | "fetch";
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object");
 }
@@ -148,7 +146,7 @@ export default function QuizPage() {
   );
 
   const syncQuestion = useCallback(
-    async (newQuestion: QuestionResponseDTO, _source: QuestionSyncSource) => {
+    async (newQuestion: QuestionResponseDTO) => {
       if (!(await ensureSuddenDeathAccess(newQuestion))) return;
       handleQuestionMessage(newQuestion);
     },
@@ -173,7 +171,7 @@ export default function QuizPage() {
           completeCountdown();
           try {
             const data = await fetchQuestion(gameCode);
-            await syncQuestion(data, "fetch");
+            await syncQuestion(data);
           } catch {
             // Server may still be opening the question; polling will retry.
           }
@@ -193,7 +191,7 @@ export default function QuizPage() {
         if (!questionRef.current) {
           try {
             const data = await fetchQuestion(gameCode);
-            await syncQuestion(data, "fetch");
+            await syncQuestion(data);
           } catch {
             // Polling will retry.
           }
@@ -235,7 +233,7 @@ export default function QuizPage() {
 
       if (msg.type === "question_started") {
         if (!isQuestionPayload(msg.payload)) return;
-        void syncQuestion(msg.payload, "socket");
+        void syncQuestion(msg.payload);
       }
 
       if (msg.type === "round_ended") {
@@ -275,7 +273,7 @@ export default function QuizPage() {
       try {
         const data = await fetchQuestion(gameCode);
         if (!cancelled) {
-          await syncQuestion(data, "fetch");
+          await syncQuestion(data);
         }
       } catch {
         if (!cancelled) {

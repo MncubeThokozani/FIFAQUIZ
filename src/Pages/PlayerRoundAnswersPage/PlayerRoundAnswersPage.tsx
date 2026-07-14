@@ -8,6 +8,7 @@ import {
 import { ApiError } from "../../lib/errors";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
+import { getCountdownPath } from "../../lib/gameFlow";
 import styles from "../HostRoundAnswersPage/HostRoundAnswersPage.module.css";
 
 function getAnswerLabel(index: number): string {
@@ -140,9 +141,7 @@ export default function PlayerRoundAnswersPage() {
       }
 
       if (msg.type === "countdown_started" && isRecord(msg.payload)) {
-        navigate(`/game/${encodeURIComponent(gameCode)}/question`, {
-          state: { countdown: msg.payload },
-        });
+        navigate(getCountdownPath(gameCode, false));
         return;
       }
 

@@ -40,6 +40,9 @@ const WaitingSuddenDeathPage = lazy(
 const EliminatedPage = lazy(
   () => import("./Pages/EliminatedPage/EliminatedPage")
 );
+const GameCountDownPage = lazy(
+  () => import("./Pages/CountDownPage/GameCountDownPage")
+);
 
 function LoadingFallback() {
   return (
@@ -71,6 +74,14 @@ function App() {
           <Route path="/player/lobby/:code" element={<PlayerLobbyPage />} />
           <Route path="/game/:code/question" element={<QuizPage />} />
           <Route path="/game/:code/host" element={<HostQuizView />} />
+          <Route
+            path="/game/:code/countdown"
+            element={<GameCountDownPage role="player" />}
+          />
+          <Route
+            path="/game/:code/host-countdown"
+            element={<GameCountDownPage role="host" />}
+          />
           <Route
             path="/game/:code/leaderboard"
             element={<HostLeaderboardPage />}

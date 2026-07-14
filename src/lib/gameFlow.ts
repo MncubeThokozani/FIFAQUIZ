@@ -36,6 +36,11 @@ export function getHostQuizPath(gameCode: string): string {
   return `/game/${encodeURIComponent(gameCode)}/host`;
 }
 
+export function getCountdownPath(gameCode: string, isHost: boolean): string {
+  const role = isHost ? "host-countdown" : "countdown";
+  return `/game/${encodeURIComponent(gameCode)}/${role}`;
+}
+
 export function isSuddenDeathQuestionRound(roundNumber: unknown): boolean {
   return roundNumber === SUDDEN_DEATH_QUESTION_ROUND_NUMBER;
 }

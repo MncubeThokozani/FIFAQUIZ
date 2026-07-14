@@ -91,6 +91,9 @@ function mapState(dto: GameStateResponseDTO): GameState {
     currentQuestionIndex: d.current_question_index,
     timeRemainingMs: d.time_remaining_ms,
     countdownEndsAt: d.countdown_ends_at ?? null,
+    countdownIsSuddenDeath: !!d.countdown_is_sudden_death,
+    roundResultRevealed: !!d.round_result_revealed,
+    suddenDeathActive: !!d.sudden_death_active,
     players: (d.players || []).map(mapPlayer),
     suddenDeathParticipants: d.sudden_death_participants || [],
   };
@@ -406,6 +409,18 @@ export function transformChannelState(payload: unknown): GameState | null {
         : Array.isArray(statePayload.suddenDeathParticipants)
         ? statePayload.suddenDeathParticipants
         : [],
+      countdownEndsAt: asString(
+        statePayload.countdown_ends_at ?? statePayload.countdownEndsAt
+      ) || null,
+      countdownIsSuddenDeath: Boolean(
+        statePayload.countdown_is_sudden_death ?? statePayload.countdownIsSuddenDeath
+      ),
+      roundResultRevealed: Boolean(
+        statePayload.round_result_revealed ?? statePayload.roundResultRevealed
+      ),
+      suddenDeathActive: Boolean(
+        statePayload.sudden_death_active ?? statePayload.suddenDeathActive
+      ),
     };
   } catch (err) {
     console.error("Failed to transform channel state:", err);

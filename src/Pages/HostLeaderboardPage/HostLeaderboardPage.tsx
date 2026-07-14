@@ -9,7 +9,7 @@ import {
   hostNext,
 } from "../AdminLobbyPage/services/games.service";
 import {
-  getHostQuizPath,
+  getCountdownPath,
   isSuddenDeathQuestionRound,
   isSuddenDeathResult,
 } from "../../lib/gameFlow";
@@ -193,9 +193,7 @@ export default function HostLeaderboardPage() {
   useGameChannel(gameCode, {
     onMessage: (msg) => {
       if (msg.type === "countdown_started") {
-        navigate(getHostQuizPath(gameCode), {
-          state: { countdown: msg.payload },
-        });
+        navigate(getCountdownPath(gameCode, true));
         return;
       }
 
@@ -461,16 +459,7 @@ export default function HostLeaderboardPage() {
       const result = await hostNext(gameCode, hostToken);
 
       if (result.countdown_started) {
-        navigate(getHostQuizPath(gameCode), {
-          state: {
-            countdown: {
-              round_number: result.round_number ?? 1,
-              is_sudden_death: result.is_sudden_death,
-              ends_at: result.ends_at,
-              seconds: result.seconds,
-            },
-          },
-        });
+        navigate(getCountdownPath(gameCode, true));
         return;
       }
 

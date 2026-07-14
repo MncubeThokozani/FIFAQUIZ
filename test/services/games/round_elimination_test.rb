@@ -46,7 +46,7 @@ class Games::RoundEliminationTest < ActiveSupport::TestCase
     assert_equal 1, result.sudden_death_eliminations_needed
   end
 
-  test "case c eliminates the two clear bottom players immediately" do
+  test "two clear bottom places are eliminated immediately" do
     stats = [
       build_stat(1, 8, 10),
       build_stat(2, 6, 20),
@@ -59,6 +59,26 @@ class Games::RoundEliminationTest < ActiveSupport::TestCase
 
     assert_equal %w[Player4 Player5], result.eliminated.map { |entry| entry[:name] }.sort
     assert_equal [], result.sudden_death_players
+    assert_equal 0, result.sudden_death_eliminations_needed
+  end
+  test "case c eliminates the only clear last player when two players remain" do
+    stats = [
+      build_stat(1, 8, 10),
+      build_stat(2, 1, 5)
+    ]
+
+    result = Games::RoundElimination.resolve(stats)
+
+    assert_equal ["Player2"], result.eliminated.map { |entry| entry[:name] }
+    assert_empty result.sudden_death_players
+    assert_equal 0, result.sudden_death_eliminations_needed
+  end
+
+  test "case d does not eliminate when only one player is active" do
+    result = Games::RoundElimination.resolve([build_stat(1, 8, 10)])
+
+    assert_empty result.eliminated
+    assert_empty result.sudden_death_players
     assert_equal 0, result.sudden_death_eliminations_needed
   end
 end

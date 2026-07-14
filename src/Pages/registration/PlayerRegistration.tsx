@@ -13,6 +13,8 @@ export function PlayerRegistration({
   const navigate = useNavigate();
 
   const handleRegistrationSuccess = (registrationData: RegistrationData) => {
+    sessionStorage.setItem("amHost", "false");
+    localStorage.setItem("amHost", "false");
     if (onRegisterComplete) {
       onRegisterComplete(registrationData);
     }

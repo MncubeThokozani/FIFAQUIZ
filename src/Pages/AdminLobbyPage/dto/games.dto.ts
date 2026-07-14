@@ -11,6 +11,9 @@ export type GameStateDTO = {
   current_question_index: number;
   time_remaining_ms: number;
   countdown_ends_at?: string | null;
+  countdown_is_sudden_death?: boolean;
+  round_result_revealed?: boolean;
+  sudden_death_active?: boolean;
   players: ApiPlayerDTO[];
   sudden_death_participants: unknown[];
 };

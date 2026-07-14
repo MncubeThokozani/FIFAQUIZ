@@ -3,27 +3,39 @@ import { useEffect, useState } from "react";
 
 type Props = {
   seconds?: number;
+  endsAt?: string | null;
   onComplete?: () => void;
   label?: string;
 };
 
-export default function CountDown({ seconds = 3, onComplete, label = "NEXT ROUND" }: Props) {
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(seconds);
+function remainingSeconds(seconds: number, endsAt?: string | null): number {
+  if (!endsAt) return seconds;
+  const end = new Date(endsAt).getTime();
+  if (!Number.isFinite(end)) return seconds;
+  return Math.max(0, Math.ceil((end - Date.now()) / 1000));
+}
+
+export default function CountDown({ seconds = 3, endsAt, onComplete, label = "NEXT ROUND" }: Props) {
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(() =>
+    remainingSeconds(seconds, endsAt)
+  );
 
   useEffect(() => {
-    setSecondsRemaining(seconds);
+    setSecondsRemaining(remainingSeconds(seconds, endsAt));
     const intervalId = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
+      setSecondsRemaining((previous) => {
+        const next = endsAt
+          ? remainingSeconds(seconds, endsAt)
+          : Math.max(0, previous - 1);
+        if (next === 0) {
           clearInterval(intervalId);
-          return 0;
         }
-        return prev - 1;
+        return next;
       });
-    }, 1000);
+    }, 200);
 
     return () => clearInterval(intervalId);
-  }, [seconds]);
+  }, [endsAt, seconds]);
 
   useEffect(() => {
     if (secondsRemaining === 0) {

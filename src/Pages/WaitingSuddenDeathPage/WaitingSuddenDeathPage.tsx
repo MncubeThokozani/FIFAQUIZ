@@ -6,7 +6,7 @@ import Lottie from "lottie-react";
 import { fetchGameState } from "../AdminLobbyPage/services/games.service";
 import {
   getEliminatedPath,
-  getQuizPath,
+  getCountdownPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
   isPlayerEliminated,
@@ -98,9 +98,7 @@ function WaitingSuddenDeathPage({
 
               if (isPlayerInSuddenDeath(me, state.suddenDeathParticipants)) {
                 sessionStorage.setItem("inSuddenDeath", "true");
-                navigate(getQuizPath(gameCode), {
-                  state: { countdown: msg.payload },
-                });
+                navigate(getCountdownPath(gameCode, false));
               }
             } catch {
               // Stay on waiting page if participation cannot be confirmed.
@@ -109,9 +107,7 @@ function WaitingSuddenDeathPage({
           return;
         }
 
-        navigate(getQuizPath(gameCode), {
-          state: { countdown: msg.payload },
-        });
+        navigate(getCountdownPath(gameCode, false));
         return;
       }
 

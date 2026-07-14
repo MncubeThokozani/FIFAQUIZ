@@ -11,6 +11,9 @@ export type GameState = {
   currentQuestionIndex: number;
   timeRemainingMs: number;
   countdownEndsAt?: string | null;
+  countdownIsSuddenDeath: boolean;
+  roundResultRevealed: boolean;
+  suddenDeathActive: boolean;
   players: Player[];
   suddenDeathParticipants: unknown[];
 };

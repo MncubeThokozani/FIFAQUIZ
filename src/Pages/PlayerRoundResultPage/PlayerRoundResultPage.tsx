@@ -8,7 +8,7 @@ import { useGameChannel } from "../../hooks/useGameChannel";
 import { fetchFinalResults } from "../AdminLobbyPage/services/games.service";
 import {
   getEliminatedPath,
-  getQuizPath,
+  getCountdownPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
   isPlayerEliminated,
@@ -192,9 +192,7 @@ export default function PlayerRoundResultPage() {
           return;
         }
 
-        navigate(getQuizPath(gameCode), {
-          state: { countdown: msg.payload },
-        });
+        navigate(getCountdownPath(gameCode, false));
         return;
       }
 

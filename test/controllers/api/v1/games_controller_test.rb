@@ -81,4 +81,104 @@ class Api::V1::GamesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert RoundResult.exists?(game_id: game.id, round_number: 1)
   end
+
+  test "host start enters countdown before opening the first question" do
+    game = Game.create!
+    game.players.create!(name: "Host", is_host: true, ready: true)
+    game.players.create!(name: "Alice", is_host: false, ready: true)
+    (1..4).each { |round| seed_round_questions(round) }
+
+    post "/api/v1/games/#{game.code}/host_start",
+         headers: { "X-Host-Token" => game.host_token }
+
+    assert_response :success
+    game.reload
+    assert_predicate game, :countdown?
+    assert_nil game.question_end_at
+    assert game.countdown_ends_at.future?
+
+    get "/api/v1/games/#{game.code}/question"
+    assert_response :unprocessable_entity
+    assert_equal "bad_state", JSON.parse(response.body).dig("error", "code")
+  end
+
+  test "state distinguishes pending sudden death from an active sudden death countdown" do
+    game = Game.create!
+    game.players.create!(name: "Host", is_host: true, ready: true)
+    tied = [
+      game.players.create!(name: "Alice", is_host: false, ready: true),
+      game.players.create!(name: "Bob", is_host: false, ready: true)
+    ]
+    game.update!(
+      status: :sudden_death,
+      sudden_death_player_ids: tied.map(&:id),
+      sudden_death_attempts: 0,
+      question_end_at: nil,
+      countdown_ends_at: nil
+    )
+
+    get "/api/v1/games/#{game.code}/state"
+    pending = JSON.parse(response.body).fetch("data")
+    assert_equal false, pending.fetch("sudden_death_active")
+    assert_equal false, pending.fetch("countdown_is_sudden_death")
+
+    game.update!(countdown_ends_at: 3.seconds.from_now)
+    get "/api/v1/games/#{game.code}/state"
+    active = JSON.parse(response.body).fetch("data")
+    assert_equal true, active.fetch("sudden_death_active")
+    assert_equal true, active.fetch("countdown_is_sudden_death")
+  end
+
+  test "case b keeps the clear-last elimination when sudden death eliminates one more player" do
+    game = Game.create!
+    game.players.create!(name: "Host", is_host: true, ready: true)
+    safe = game.players.create!(name: "Safe", is_host: false, ready: true)
+    clear_last = game.players.create!(name: "Last", is_host: false, ready: true, eliminated: true)
+    survivor = game.players.create!(name: "Survivor", is_host: false, ready: true)
+    loser = game.players.create!(name: "Loser", is_host: false, ready: true)
+    seed_round_questions(5)
+    questions = Question.where(round_number: 5).order(:id).to_a
+
+    Submission.create!(
+      game: game,
+      player: survivor,
+      question: questions.first,
+      selected_index: 1,
+      correct: true,
+      submitted_at: Time.current,
+      latency_ms: 100
+    )
+    game.update!(
+      status: :sudden_death,
+      round_number: 1,
+      current_question_index: 4,
+      sudden_death_player_ids: [survivor.id, loser.id],
+      sudden_death_attempts: 5,
+      question_end_at: 1.second.ago
+    )
+    RoundResult.create!(
+      game: game,
+      round_number: 1,
+      payload: {
+        round: 1,
+        round_number: 1,
+        leaderboard: [],
+        eliminated_names: [clear_last.name],
+        next_state: "sudden_death",
+        sudden_death_players: [survivor.name, loser.name],
+        sudden_death_eliminations_needed: 1
+      }
+    )
+
+    post "/api/v1/games/#{game.code}/host_next",
+         headers: { "X-Host-Token" => game.host_token }
+
+    assert_response :success
+    result = RoundResult.find_by!(game: game, round_number: 1)
+    assert_equal [clear_last.name, loser.name].sort,
+                 result.payload.fetch("eliminated_names").sort
+    assert_predicate loser.reload, :eliminated?
+    assert_not_predicate survivor.reload, :eliminated?
+    assert_not_predicate safe.reload, :eliminated?
+  end
 end

@@ -31,12 +31,25 @@ module Api
           []
         end
 
+        round_result_revealed = RoundResult.exists?(
+          game_id: @game.id,
+          round_number: @game.round_number
+        )
+        sudden_death_active = @game.sudden_death? && (
+          @game.countdown_ends_at.present? ||
+          @game.question_end_at.present? ||
+          @game.sudden_death_attempts.to_i.positive?
+        )
+
         ok({
           status: @game.status,
           round_number: @game.round_number,
           current_question_index: @game.current_question_index,
           time_remaining_ms: time_remaining_ms,
           countdown_ends_at: @game.countdown_ends_at&.iso8601(3),
+          countdown_is_sudden_death: @game.sudden_death? && @game.countdown_ends_at.present?,
+          round_result_revealed: round_result_revealed,
+          sudden_death_active: sudden_death_active,
           players: players,
           sudden_death_participants: sd_participants
         })
@@ -306,7 +319,7 @@ module Api
               current_question_index: 0,
               question_end_at: nil,
               sudden_death_attempts: 0,
-              sudden_death_started_at: Time.current
+              sudden_death_started_at: nil
             )
             sd_player_names = @game.players.where(id: sd_ids).order(:created_at).pluck(:name)
           end
@@ -524,6 +537,7 @@ module Api
         ends_at = COUNTDOWN_SECONDS.seconds.from_now
         updates = { countdown_ends_at: ends_at, question_end_at: nil }
         updates[:status] = :countdown if mode == :normal
+        updates[:sudden_death_started_at] = Time.current if mode == :sudden_death
 
         @game.update!(updates)
 
@@ -679,7 +693,8 @@ module Api
             # This ensures round_result endpoint returns fresh data after SD completes
             if round_result
               updated_payload = round_result.payload.deep_dup
-              updated_payload["eliminated_names"] = eliminated_names
+              previously_eliminated = Array(updated_payload["eliminated_names"])
+              updated_payload["eliminated_names"] = (previously_eliminated + eliminated_names).uniq
               updated_payload["sudden_death_players"] = []
               updated_payload["sudden_death_eliminations_needed"] = nil
               updated_payload["next_state"] = next_status.to_s
