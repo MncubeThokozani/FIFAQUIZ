@@ -10,10 +10,30 @@ function toCableUrl(apiBaseUrl: string): string {
   return `${cableBaseUrl}/cable`;
 }
 
-export const API_BASE_URL = stripTrailingSlashes(
-  import.meta.env.VITE_API_BASE_URL ??
-    (import.meta.env.DEV ? LOCAL_API_BASE_URL : REMOTE_API_BASE_URL)
-);
+function isDeprecatedKoyebUrl(value: string): boolean {
+  return value.includes("koyeb.app");
+}
 
-export const ACTION_CABLE_URL =
-  import.meta.env.VITE_ACTION_CABLE_URL ?? toCableUrl(API_BASE_URL);
+function resolveApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+
+  if (configured && !isDeprecatedKoyebUrl(configured)) {
+    return stripTrailingSlashes(configured);
+  }
+
+  return import.meta.env.DEV ? LOCAL_API_BASE_URL : REMOTE_API_BASE_URL;
+}
+
+function resolveActionCableUrl(apiBaseUrl: string): string {
+  const configured = import.meta.env.VITE_ACTION_CABLE_URL;
+
+  if (configured && !isDeprecatedKoyebUrl(configured)) {
+    return stripTrailingSlashes(configured);
+  }
+
+  return toCableUrl(apiBaseUrl);
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+export const ACTION_CABLE_URL = resolveActionCableUrl(API_BASE_URL);
