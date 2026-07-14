@@ -22,8 +22,13 @@
 }
 
 .lottie-container {
-  width: min(350px, 80vw);
-  height: min(350px, 80vw);
+  width: min(420px, 85vw);
+  height: min(420px, 85vw);
+}
+
+.lottie-container svg {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .lottie-fallback {

@@ -82,7 +82,7 @@ function PlayerLobbyPage({
           return;
         }
 
-        const localAnimation = await import("./PlayerLobbyPageLottie.json");
+        const localAnimation = await import("./Soccer.json");
         if (isActive) setLottieData(localAnimation.default as LottieData);
       } catch (error) {
         console.warn(error);
