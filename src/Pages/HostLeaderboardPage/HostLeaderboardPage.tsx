@@ -117,19 +117,20 @@ function getHostToken(): string | undefined {
   return localStorage.getItem("hostToken") ?? undefined;
 }
 
-function useHostWinnerNavigationFromState(nextState: string | undefined) {
+function useHostWinnerNavigationFromState(
+  nextState: string | undefined,
+  winnerName?: string | null
+) {
   const navigate = useNavigate();
   const { code } = useParams<{ code: string }>();
 
   useEffect(() => {
     if (nextState === "finished") {
-      const timer = setTimeout(() => {
-        navigate(`/game/${encodeURIComponent(code ?? "")}/winner`);
-      }, 4000); // 4 seconds for host to see final leaderboard
-
-      return () => clearTimeout(timer);
+      navigate(`/game/${encodeURIComponent(code ?? "")}/winner`, {
+        state: { winner: winnerName ?? null },
+      });
     }
-  }, [nextState, navigate, code]);
+  }, [nextState, navigate, code, winnerName]);
 }
 
 export default function HostLeaderboardPage() {
@@ -149,7 +150,10 @@ export default function HostLeaderboardPage() {
     data?.sudden_death_players
   );
 
-  useHostWinnerNavigationFromState(data?.next_state);
+  useHostWinnerNavigationFromState(
+    data?.next_state,
+    data?.leaderboard?.[0]?.name ?? null
+  );
 
   // Special fetch for sudden death results
   const fetchSuddenDeathResults = useCallback(async () => {
@@ -191,9 +195,7 @@ export default function HostLeaderboardPage() {
       if (msg.type === "game_finished") {
         if (!hasNavigatedRef.current) {
           hasNavigatedRef.current = true;
-          setTimeout(() => {
-            navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
-          }, 4000);
+          navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
         }
       }
 
@@ -208,9 +210,7 @@ export default function HostLeaderboardPage() {
             if (s?.status === "finished" && !hasNavigatedRef.current) {
               hasNavigatedRef.current = true;
               console.log("Game is finished after SD elimination, navigating to winner");
-              setTimeout(() => {
-                navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
-              }, 3000);
+              navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
             }
           } catch (err) {
             console.warn("Failed to check game state after SD elimination:", err);

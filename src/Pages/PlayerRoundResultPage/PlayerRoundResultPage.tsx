@@ -103,51 +103,22 @@ function isRoundResultReadyError(error: unknown): boolean {
   );
 }
 
-function useWinnerNavigation(gameStatus: string | undefined, isEliminated: boolean) {
+function useWinnerNavigation(
+  gameStatus: string | undefined,
+  isEliminated: boolean,
+  winnerName?: string | null
+) {
   const navigate = useNavigate();
   const { code } = useParams<{ code: string }>();
 
   useEffect(() => {
-    // Only auto-navigate to winner page if player is not eliminated
     if (gameStatus === "finished" && !isEliminated) {
-      let cancelled = false;
-      const tryNavigate = async () => {
-        const gameCode = code ?? "";
-        const maxAttempts = 8;
-        let attempt = 0;
-        let delayMs = 500;
-        while (!cancelled && attempt < maxAttempts) {
-          attempt += 1;
-          try {
-            await fetchFinalResults(gameCode);
-            if (!cancelled) {
-              navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
-            }
-            return;
-          } catch (err: unknown) {
-            if (isRoundResultReadyError(err)) {
-              const jitter = Math.floor(Math.random() * 300);
-              const wait = delayMs + jitter;
-              await new Promise((res) => setTimeout(res, wait));
-              delayMs = Math.min(3000, Math.round(delayMs * 1.6));
-              continue;
-            } else {
-              // For other errors, break and still navigate to avoid being stuck
-              break;
-            }
-          }
-        }
-        if (!cancelled) {
-          // Fallback: navigate after attempts to avoid hanging on results page
-          navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
-        }
-      };
-      tryNavigate();
-      return () => {
-        cancelled = true;
-      };
+      const gameCode = code ?? "";
+      navigate(`/game/${encodeURIComponent(gameCode)}/winner`, {
+        state: { winner: winnerName ?? null },
+      });
     }
-  }, [gameStatus, navigate, code, isEliminated]);
+  }, [gameStatus, navigate, code, isEliminated, winnerName]);
 }
 
 export default function PlayerRoundResultPage() {
@@ -165,7 +136,8 @@ export default function PlayerRoundResultPage() {
   const isUnmountedRef = useRef(false);
   
   const isEliminated = data?.eliminated_names?.includes(playerName) ?? false;
-  useWinnerNavigation(data?.next_state, isEliminated);
+  const provisionalWinner = data?.leaderboard?.[0]?.name ?? null;
+  useWinnerNavigation(data?.next_state, isEliminated, provisionalWinner);
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
@@ -232,9 +204,15 @@ export default function PlayerRoundResultPage() {
       if (msg.type === "game_finished") {
         // Don't navigate eliminated players to winner page
         if (!isEliminated) {
-          setTimeout(() => {
-            navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
-          }, 3000);
+          const payload = isRecord(msg.payload) ? msg.payload : {};
+          const winnerName =
+            (typeof payload.winner === "string" ? payload.winner : null) ??
+            getLeaderboard(payload.leaderboard)[0]?.name ??
+            data?.leaderboard?.[0]?.name ??
+            null;
+          navigate(`/game/${encodeURIComponent(gameCode)}/winner`, {
+            state: { winner: winnerName },
+          });
         }
         return;
       }

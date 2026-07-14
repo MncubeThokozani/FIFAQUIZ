@@ -11,12 +11,17 @@ export default defineConfig({
           if (!id.includes('node_modules')) return undefined
 
           if (
+            id.includes('lottie-react') ||
+            id.includes('@lottiefiles/dotlottie') ||
+            id.includes('react-confetti')
+          ) {
+            return 'animation-vendor'
+          }
+
+          if (
             id.includes('react') ||
             id.includes('react-dom') ||
-            id.includes('react-router') ||
-            id.includes('lottie-react') ||
-            id.includes('react-confetti') ||
-            id.includes('@lottiefiles/dotlottie')
+            id.includes('react-router')
           ) {
             return 'react-vendor'
           }

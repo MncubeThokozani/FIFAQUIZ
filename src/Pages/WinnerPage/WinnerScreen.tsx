@@ -1,12 +1,10 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Confetti from "react-confetti";
 import backgroundImg from "./BackgroundImage.optimized.jpg";
 import backgroundVideoUrl from "./BackgroundVideo.mov";
 import winnerSongUrl from "./winner-song.mp3";
 import "./WinnerScreen.css";
-
-const Confetti = lazy(() => import("react-confetti"));
-const WINNER_NAME_REVEAL_SECONDS = 5;
 
 export interface WinnerScreenProps {
   title?: string;
@@ -15,11 +13,11 @@ export interface WinnerScreenProps {
   textColor?: string;
   primaryColor?: string;
   secondaryColor?: string;
-  background?: string; // image URL
-  backgroundVideo?: string; // video URL
-  celebrationAudio?: string; // audio URL
-  audioVolume?: number; // 0..1
-  overlayOpacity?: number; // 0..1
+  background?: string;
+  backgroundVideo?: string;
+  celebrationAudio?: string;
+  audioVolume?: number;
+  overlayOpacity?: number;
   confettiPieces?: number;
 }
 
@@ -39,7 +37,7 @@ const WinnerScreen: React.FC<WinnerScreenProps> = ({
 }) => {
   const navigate = useNavigate();
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
-  const [showWinnerName, setShowWinnerName] = useState(false);
+  const [isScreenReady, setIsScreenReady] = useState(false);
   const celebrationAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const handleReturnHome = () => {
@@ -47,7 +45,6 @@ const WinnerScreen: React.FC<WinnerScreenProps> = ({
     navigate("/");
   };
 
-  // Update window size for confetti
   useEffect(() => {
     const handleResize = () =>
       setWindowSize({ width: window.innerWidth, height: window.innerHeight });
@@ -57,15 +54,15 @@ const WinnerScreen: React.FC<WinnerScreenProps> = ({
   }, []);
 
   useEffect(() => {
-    setShowWinnerName(false);
-    const fallbackTimer = window.setTimeout(() => {
-      setShowWinnerName(true);
-    }, WINNER_NAME_REVEAL_SECONDS * 1000 + 500);
-
-    return () => window.clearTimeout(fallbackTimer);
-  }, [name, backgroundVideo]);
+    const frame = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setIsScreenReady(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
+    if (!isScreenReady) return;
+
     const audioSrc =
       celebrationAudio && celebrationAudio.trim().length > 0
         ? celebrationAudio.trim()
@@ -84,7 +81,7 @@ const WinnerScreen: React.FC<WinnerScreenProps> = ({
       audio.currentTime = 0;
       celebrationAudioRef.current = null;
     };
-  }, [celebrationAudio, audioVolume]);
+  }, [celebrationAudio, audioVolume, isScreenReady]);
 
   const backgroundImageUrl =
     background && background.trim().length > 0
@@ -102,42 +99,29 @@ const WinnerScreen: React.FC<WinnerScreenProps> = ({
     "--bg-image": `url(${backgroundImageUrl})`,
   } as React.CSSProperties;
 
-  const handleVideoTimeUpdate = (
-    event: React.SyntheticEvent<HTMLVideoElement>
-  ) => {
-    if (
-      !showWinnerName &&
-      event.currentTarget.currentTime >= WINNER_NAME_REVEAL_SECONDS
-    ) {
-      setShowWinnerName(true);
-    }
-  };
-
   return (
     <div className="winner-container" style={styleVars}>
       <video
         className="winner-background-video"
         src={videoUrl}
+        poster={backgroundImageUrl}
         autoPlay
         muted
         loop
         playsInline
-        preload="auto"
-        onTimeUpdate={handleVideoTimeUpdate}
+        preload="metadata"
       />
       <div className="overlay" />
 
-      <Suspense fallback={null}>
-        <Confetti
-          width={windowSize.width}
-          height={windowSize.height}
-          colors={[primaryColor, secondaryColor]}
-          recycle={showWinnerName}
-          run={showWinnerName}
-          numberOfPieces={showWinnerName ? confettiPieces : 0}
-          style={{ zIndex: 3, pointerEvents: "none" }}
-        />
-      </Suspense>
+      <Confetti
+        width={windowSize.width}
+        height={windowSize.height}
+        colors={[primaryColor, secondaryColor]}
+        recycle
+        run={isScreenReady}
+        numberOfPieces={isScreenReady ? confettiPieces : 0}
+        style={{ zIndex: 3, pointerEvents: "none" }}
+      />
 
       <div className="title-block">
         <div className="title" style={{ color: textColor }}>
@@ -146,16 +130,12 @@ const WinnerScreen: React.FC<WinnerScreenProps> = ({
         {message ? <div className="message">{message}</div> : null}
 
         <div>
-          {name && showWinnerName ? <div className="name">{name}</div> : null}
+          {name ? <div className="name">{name}</div> : null}
         </div>
       </div>
 
-      {/* Home Button */}
       <div className="home-button-container">
-        <button 
-          className="home-button"
-          onClick={handleReturnHome}
-        >
+        <button className="home-button" onClick={handleReturnHome}>
           🏠 Return to Home
         </button>
       </div>

@@ -1,10 +1,9 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./PlayerLobbyPage.module.css";
 import { useNavigate, useParams } from "react-router-dom";
 import { useGameState } from "../AdminLobbyPage/hooks/useGameState";
 import { useGameChannel } from "../../hooks/useGameChannel";
-
-const Lottie = lazy(() => import("lottie-react"));
+import Lottie from "lottie-react";
 type LottieData = object;
 
 export interface PlayerLobbyPageProps {
@@ -103,9 +102,7 @@ function PlayerLobbyPage({
       <p className={styles["lobby-message"]}>{message}</p>
       <div className={styles["lottie-container"]}>
         {lottieData ? (
-          <Suspense fallback={<div className={styles["lottie-fallback"]} />}>
-            <Lottie animationData={lottieData} loop />
-          </Suspense>
+          <Lottie animationData={lottieData} loop />
         ) : (
           <div className={styles["lottie-fallback"]} />
         )}

@@ -1,9 +1,8 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./WaitingSuddenDeathPage.module.css";
 import { useParams, useNavigate } from "react-router-dom";
 import { useGameChannel } from "../../hooks/useGameChannel";
-
-const Lottie = lazy(() => import("lottie-react"));
+import Lottie from "lottie-react";
 type LottieData = object;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -81,9 +80,7 @@ function WaitingSuddenDeathPage({
         </p>
         <div className={styles.lottieContainer}>
           {lottieData ? (
-            <Suspense fallback={<div className={styles.lottieFallback} />}>
-              <Lottie animationData={lottieData} loop />
-            </Suspense>
+            <Lottie animationData={lottieData} loop />
           ) : (
             <div className={styles.lottieFallback} />
           )}

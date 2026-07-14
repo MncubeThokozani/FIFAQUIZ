@@ -1,8 +1,7 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import styles from "./EliminatedPage.module.css";
-
-const Lottie = lazy(() => import("lottie-react"));
+import Lottie from "lottie-react";
 type LottieData = object;
 
 export interface EliminatedPageProps {
@@ -58,9 +57,7 @@ export default function EliminatedPage({ lottieUrl }: EliminatedPageProps) {
       <div className={styles.card}>
         <div className={styles.lottieContainer}>
           {lottieData ? (
-            <Suspense fallback={<div className={styles.lottieFallback} />}>
-              <Lottie animationData={lottieData} loop />
-            </Suspense>
+            <Lottie animationData={lottieData} loop />
           ) : (
             <div className={styles.lottieFallback} />
           )}

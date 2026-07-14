@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import "./index.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import WinnerPage from "./Pages/WinnerPage/WinnerPage";
 
 const WelcomePageWrapper = lazy(
   () => import("./Pages/WelcomePage/WelcomePageWrapper")
@@ -36,7 +37,6 @@ const PlayerRoundResultPage = lazy(
 const WaitingSuddenDeathPage = lazy(
   () => import("./Pages/WaitingSuddenDeathPage/WaitingSuddenDeathPage")
 );
-const WinnerPage = lazy(() => import("./Pages/WinnerPage/WinnerPage"));
 
 function LoadingFallback() {
   return (
