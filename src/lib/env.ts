@@ -1,4 +1,4 @@
-const REMOTE_API_BASE_URL = "https://excess-seana-felix-glucode-0704cdd3.koyeb.app";
+const REMOTE_API_BASE_URL = "https://fifaquiz-api-127m.onrender.com";
 const LOCAL_API_BASE_URL = "http://localhost:3000";
 
 function stripTrailingSlashes(value: string): string {
