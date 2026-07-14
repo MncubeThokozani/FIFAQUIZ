@@ -4,6 +4,7 @@ import { useGameChannel } from "../../hooks/useGameChannel";
 import { useGameState } from "../AdminLobbyPage/hooks/useGameState";
 import { useSyncedTimer } from "../../hooks/useSyncedTimer";
 import { useRoundCountdown } from "../../hooks/useRoundCountdown";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import GameTimerPanel from "../../components/GameTimerPanel/GameTimerPanel";
 import { fetchQuestion, hostNext } from "../AdminLobbyPage/services/games.service";
 import {
@@ -99,6 +100,7 @@ export default function HostQuizView() {
   );
 
   const { state } = useGameState(gameCode, { pollIntervalMs: 2000 });
+  const { syncScreens } = useGameScreenSync(gameCode);
 
   const revealQuestion = useCallback((newQuestion: QuestionData) => {
     setQuestion(newQuestion);
@@ -280,6 +282,8 @@ export default function HostQuizView() {
           ends_at: nextQuestion.ends_at,
         });
       }
+
+      void syncScreens();
     } catch (err) {
       console.error("Error advancing question:", err);
       alert("Failed to advance to next question. Check console for details.");
@@ -293,6 +297,7 @@ export default function HostQuizView() {
     handleQuestionMessage,
     navigate,
     scheduleRoundAnswersNavigation,
+    syncScreens,
   ]);
 
   const handleNextQuestionRef = useRef(handleNextQuestion);

@@ -16,6 +16,7 @@ import {
   isSuddenDeathQuestionRound,
   isSuddenDeathResult,
 } from "../../lib/gameFlow";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import styles from "./PlayerRoundResultPage.module.css";
 
 interface LeaderboardEntry {
@@ -130,6 +131,7 @@ export default function PlayerRoundResultPage() {
   const { code } = useParams<{ code: string }>();
   const gameCode = code ?? "";
   const navigate = useNavigate();
+  useGameScreenSync(gameCode);
 
   const [data, setData] = useState<RoundResultData | null>(null);
   const [isLoading, setIsLoading] = useState(true);

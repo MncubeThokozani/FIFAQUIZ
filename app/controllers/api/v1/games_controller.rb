@@ -140,10 +140,12 @@ module Api
             # end of round
             @game.update!(status: :between_rounds, question_end_at: nil, last_processed_round: @game.round_number)
             broadcast(:round_ended, { round_number: @game.round_number })
+            broadcast_state_changed!
             ok({ round_ended: true, round_number: @game.round_number })
           else
             @game.increment!(:current_question_index)
             start_current_question!
+            broadcast_state_changed!
             ok({ advanced: true, index: @game.current_question_index })
           end
         else
@@ -334,6 +336,7 @@ module Api
           }
 
           rr = RoundResult.create!(game: @game, round_number: round, payload: payload)
+          broadcast_state_changed!
 
           # Return canonical response (inside transaction). Transaction will commit if no errors.
           return ok({
@@ -529,6 +532,7 @@ module Api
         }
 
         broadcast(:countdown_started, payload)
+        broadcast_state_changed!
         OpenQuestionAfterCountdownJob.set(wait: COUNTDOWN_SECONDS.seconds).perform_later(@game.id, mode.to_s)
 
         ok({
@@ -664,6 +668,7 @@ module Api
             end
           
           broadcast(:sudden_death_eliminated, { names: eliminated_names, name: eliminated_names.first })
+          broadcast_state_changed!
           
           # If game is finished, broadcast that too
           if next_status == :finished
@@ -691,53 +696,15 @@ module Api
       end
 
       def broadcast(type, payload)
-        # Don't broadcast at all in development if ActionCable not configured
-        return unless ActionCable.server.present?
+        game_broadcaster.publish(type, payload)
+      end
 
-        begin
-          # Defensive normalization: ensure any nested `name` fields are
-          # simple strings (some clients may accidentally send objects).
-          normalize = lambda do |obj|
-            case obj
-            when Array
-              obj.map { |e| normalize.call(e) }
-            when Hash
-              normalized = {}
-              obj.each do |k, v|
-                normalized[k] = normalize.call(v)
-              end
+      def broadcast_state_changed!
+        game_broadcaster.state_changed!
+      end
 
-              # If we have a name field that is itself an object, try to
-              # coerce to a sensible string (prefer inner :name, else to_s).
-              if normalized.key?("name") && normalized["name"].is_a?(Hash)
-                inner = normalized["name"]["name"] || normalized["name"][:@name] || normalized["name"].to_s
-                normalized["name"] = inner.to_s
-              end
-
-              # Symbol keys as well
-              if normalized.key?(:name) && normalized[:name].is_a?(Hash)
-                inner = normalized[:name][:name] || normalized[:name][:@name] || normalized[:name].to_s
-                normalized[:name] = inner.to_s
-              end
-
-              normalized
-            else
-              obj
-            end
-          end
-
-          channel_name = "game:#{@game.id}"
-          safe_payload = normalize.call(payload || {})
-          message = { type: type.to_s, payload: safe_payload }
-
-          Rails.logger.debug("Broadcasting to #{channel_name}: #{message.inspect}")
-          ActionCable.server.broadcast(channel_name, message)
-        rescue ArgumentError => e
-          Rails.logger.error("Broadcast failed (ArgumentError): #{e.message}")
-        rescue => e
-          Rails.logger.error("Unexpected broadcast error: #{e.class.name} - #{e.message}")
-          Rails.logger.error(e.backtrace.first(5).join("\n"))
-        end
+      def game_broadcaster
+        @game_broadcaster ||= Games::Broadcaster.new(@game)
       end
     end
   end

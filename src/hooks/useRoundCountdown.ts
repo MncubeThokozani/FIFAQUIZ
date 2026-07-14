@@ -56,6 +56,7 @@ export function useRoundCountdown<TQuestion>({
   }, [countdown, onRevealQuestion, showQuiz]);
 
   const completeCountdown = useCallback(() => {
+    setCountdown(null);
     setShowQuiz(true);
     if (pendingQuestionRef.current) {
       onRevealQuestion(pendingQuestionRef.current);

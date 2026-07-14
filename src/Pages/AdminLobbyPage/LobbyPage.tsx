@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { hostStart } from "./services/games.service";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { getHostQuizPath, isCountdownPayload } from "../../lib/gameFlow";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 
 function LobbyScreen() {
   const { code } = useParams<{ code: string }>();
@@ -16,6 +17,7 @@ function LobbyScreen() {
   const { state, isLoading, error } = useGameState(gameCode, {
     pollIntervalMs: 3000,
   });
+  const { syncScreens } = useGameScreenSync(gameCode);
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
@@ -71,6 +73,7 @@ function LobbyScreen() {
             }
           : undefined,
       });
+      void syncScreens();
     } catch (err: unknown) {
       const error = err as {
         data?: { error?: { message?: unknown } };

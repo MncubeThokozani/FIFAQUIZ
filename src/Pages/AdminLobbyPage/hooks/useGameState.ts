@@ -103,7 +103,6 @@ export function useGameState(
         // Handle different message types from the server
         switch (msg.type) {
           case "game_state_update":
-            // Full state update from channel (server may send canonical state)
             if (msg.payload) {
               const transformed = gamesService.transformChannelState(msg.payload);
               if (transformed) {
@@ -111,14 +110,13 @@ export function useGameState(
               } else {
                 load();
               }
+            } else {
+              load();
             }
             break;
 
+          case "countdown_started":
           case "game_state_changed":
-            // Server signals state changed — fetch the latest canonical state
-            load();
-            break;
-
           case "player_joined":
           case "player_ready":
           case "player_eliminated":
@@ -128,7 +126,6 @@ export function useGameState(
           case "sudden_death_eliminated":
           case "sudden_death_complete":
           case "game_finished":
-            // These events likely imply the state mutated; fetch latest state
             load();
             break;
 

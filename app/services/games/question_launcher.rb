@@ -12,13 +12,15 @@ module Games
       new_status = @game.sudden_death? ? :sudden_death : :in_round
       @game.update!(question_end_at: ends_at, status: new_status, countdown_ends_at: nil)
 
-      broadcast(:question_started, {
+      broadcaster = Broadcaster.new(@game)
+      broadcaster.publish(:question_started, {
         round_number: (@game.sudden_death? ? 5 : @game.round_number),
         index: @game.current_question_index,
         text: question.text,
         options: question.options,
         ends_at: ends_at.iso8601(3)
       })
+      broadcaster.state_changed!
     end
 
     private
@@ -41,12 +43,5 @@ module Games
       end
     end
 
-    def broadcast(type, payload)
-      return unless ActionCable.server.present?
-
-      ActionCable.server.broadcast("game_#{@game.code}", { type: type, payload: payload })
-    rescue StandardError => e
-      Rails.logger.error("Broadcast failed for game=#{@game.id} type=#{type}: #{e.message}")
-    end
   end
 end

@@ -4,6 +4,7 @@ import CountDown from "../CountDownPage/CountDown";
 import QuizScreen from "../PlayerQuestionLobby/QuizScreen";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useRoundCountdown } from "../../hooks/useRoundCountdown";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import {
   fetchQuestion,
   submitAnswer,
@@ -112,6 +113,8 @@ export default function QuizPage() {
     initialCountdown,
     onRevealQuestion: revealQuestion,
   });
+
+  useGameScreenSync(gameCode);
 
   const ensureSuddenDeathAccess = useCallback(
     async (newQuestion: QuestionResponseDTO): Promise<boolean> => {
@@ -242,7 +245,7 @@ export default function QuizPage() {
   });
 
   useEffect(() => {
-    if (!gameCode || countdown) return;
+    if (!gameCode || (!showQuiz && countdown)) return;
 
     let cancelled = false;
 

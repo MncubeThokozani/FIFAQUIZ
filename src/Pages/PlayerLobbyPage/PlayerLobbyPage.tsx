@@ -10,6 +10,7 @@ import {
   isCountdownPayload,
   isPlayerEliminatedInState,
 } from "../../lib/gameFlow";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import Lottie from "lottie-react";
 type LottieData = object;
 
@@ -30,6 +31,7 @@ function PlayerLobbyPage({
   const gameCode = code ?? "";
   const navigate = useNavigate();
   const { state, reload } = useGameState(gameCode, { pollIntervalMs: 3000 });
+  useGameScreenSync(gameCode);
   const gameStatus = state?.status;
 
   useGameChannel(gameCode, {

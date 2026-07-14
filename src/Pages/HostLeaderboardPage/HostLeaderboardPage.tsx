@@ -14,6 +14,7 @@ import {
   isSuddenDeathResult,
 } from "../../lib/gameFlow";
 import { useGameChannel } from "../../hooks/useGameChannel";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import styles from "./HostLeaderboardPage.module.css";
 
 interface LeaderboardEntry {
@@ -141,6 +142,7 @@ export default function HostLeaderboardPage() {
   const { code } = useParams<{ code: string }>();
   const gameCode = code ?? "";
   const navigate = useNavigate();
+  const { syncScreens } = useGameScreenSync(gameCode);
 
   const [data, setData] = useState<RoundResultData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -490,6 +492,8 @@ export default function HostLeaderboardPage() {
       } catch {
         navigate(`/game/${encodeURIComponent(gameCode)}/host`);
       }
+
+      void syncScreens();
     } catch (err: unknown) {
       const msg = getErrorMessage(err, "Failed to start next round");
       console.error(`Failed to proceed: ${msg}`);

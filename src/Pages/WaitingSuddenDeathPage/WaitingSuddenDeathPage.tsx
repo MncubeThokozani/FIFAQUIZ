@@ -14,6 +14,7 @@ import {
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
 } from "../../lib/gameFlow";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 
 type LottieData = object;
 
@@ -33,6 +34,7 @@ function WaitingSuddenDeathPage({
   const { code } = useParams<{ code: string }>();
   const gameCode = code ?? "";
   const navigate = useNavigate();
+  useGameScreenSync(gameCode);
   const [lottieData, setLottieData] = useState<LottieData | null>(null);
 
   useEffect(() => {

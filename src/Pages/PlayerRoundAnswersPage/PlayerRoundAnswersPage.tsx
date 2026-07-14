@@ -7,6 +7,7 @@ import {
 } from "../AdminLobbyPage/services/games.service";
 import { ApiError } from "../../lib/errors";
 import { useGameChannel } from "../../hooks/useGameChannel";
+import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import styles from "../HostRoundAnswersPage/HostRoundAnswersPage.module.css";
 
 function getAnswerLabel(index: number): string {
@@ -93,6 +94,7 @@ export default function PlayerRoundAnswersPage() {
   const [data, setData] = useState<RoundAnswersDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  useGameScreenSync(gameCode);
 
   useEffect(() => {
     let cancelled = false;
