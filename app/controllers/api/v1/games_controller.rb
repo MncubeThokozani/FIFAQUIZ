@@ -272,6 +272,7 @@ module Api
           eliminated_names = []
           next_state = :between_rounds
           sd_player_names = []
+          sd_eliminations_needed = 0
 
           # Build a map of distinct scores in ascending order
           distinct_scores = round_stats.map { |s| s[:round_score] }.uniq.sort
@@ -281,6 +282,7 @@ module Api
           if distinct_scores.size == 1
             next_state = :sudden_death
             sd_ids = round_stats.map { |s| s[:player].id }
+            sd_eliminations_needed = [num_eliminate, sd_ids.size - 1].min
             @game.update!(sudden_death_player_ids: sd_ids, current_question_index: 0, question_end_at: nil, sudden_death_attempts: 0, sudden_death_started_at: Time.current)
             sd_player_names = @game.players.where(id: sd_ids).order(:created_at).pluck(:name)
           else
@@ -297,6 +299,7 @@ module Api
               # threshold to decide which of them are eliminated
               next_state = :sudden_death
               sd_ids = at_threshold.map { |s| s[:player].id }
+              sd_eliminations_needed = needed_from_threshold
               @game.update!(sudden_death_player_ids: sd_ids, current_question_index: 0, question_end_at: nil, sudden_death_attempts: 0, sudden_death_started_at: Time.current)
               sd_player_names = @game.players.where(id: sd_ids).order(:created_at).pluck(:name)
             else
@@ -334,7 +337,8 @@ module Api
             leaderboard: leaderboard,
             eliminated_names: eliminated_names,
             next_state: next_state.to_s,
-            sudden_death_players: sd_player_names
+            sudden_death_players: sd_player_names,
+            sudden_death_eliminations_needed: (next_state == :sudden_death ? sd_eliminations_needed : nil)
           }
 
           rr = RoundResult.create!(game: @game, round_number: round, payload: payload)
@@ -597,35 +601,28 @@ module Api
 
         Rails.logger.info("SD aggregate stats game=#{@game.id} stats=#{stats.inspect}")
 
-        # Find player(s) with minimum correct answers
-        min_correct = stats.values.map { |v| v[:correct_count] }.min
-        worst = stats.select { |_pid, v| v[:correct_count] == min_correct }.to_a
+        # Find the worst performers and eliminate as many as the tie requires.
+        round_result = RoundResult.find_by(game_id: @game.id, round_number: @game.round_number)
+        eliminations_needed = round_result&.payload&.dig("sudden_death_eliminations_needed").to_i
+        eliminations_needed = 1 if eliminations_needed < 1
+        eliminations_needed = [eliminations_needed, participants.size - 1].min
 
-        loser_id = nil
-        if worst.size == 1
-          loser_id = worst.first[0]
-        else
-          # Tie on correct_count -> pick the one with highest latency (slowest)
-          max_latency = worst.map { |_pid, v| v[:latency_sum] }.max
-          candidates = worst.select { |_pid, v| v[:latency_sum] == max_latency }.map(&:first)
-
-          if candidates.size == 1
-            loser_id = candidates.first
-          else
-            # Final tie-break: deterministic fallback (lowest player ID)
-            loser_id = candidates.sort.first
-          end
+        ranked_pids = participants.sort_by do |pid|
+          stats_value = stats[pid]
+          [stats_value[:correct_count], -stats_value[:latency_sum], pid]
         end
 
-        if loser_id
-          loser = @game.players.find(loser_id)
+        loser_ids = ranked_pids.first(eliminations_needed)
+
+        if loser_ids.any?
+          losers = loser_ids.map { |pid| @game.players.find(pid) }.compact
           
           # Check if only 1 player will remain after elimination
-          remaining_after_elimination = @game.players.where(is_host: false, eliminated: false).where.not(id: loser_id).count
+          remaining_after_elimination = @game.players.where(is_host: false, eliminated: false).where.not(id: loser_ids).count
           next_status = remaining_after_elimination <= 1 ? :finished : :between_rounds
           
           ActiveRecord::Base.transaction do
-            loser.update!(eliminated: true)
+            losers.each { |loser| loser.update!(eliminated: true) }
             @game.update!(
               status: next_status, 
               question_end_at: nil, 
@@ -635,18 +632,20 @@ module Api
             )
           end
 
+          eliminated_names = losers.map(&:name)
+
           # Update the existing RoundResult to reflect the SD elimination
             # This ensures round_result endpoint returns fresh data after SD completes
-            round_result = RoundResult.find_by(game_id: @game.id, round_number: @game.round_number)
             if round_result
               updated_payload = round_result.payload.deep_dup
-              updated_payload["eliminated_names"] = [loser.name]
+              updated_payload["eliminated_names"] = eliminated_names
               updated_payload["sudden_death_players"] = []
+              updated_payload["sudden_death_eliminations_needed"] = nil
               updated_payload["next_state"] = next_status.to_s
               round_result.update!(payload: updated_payload)
             end
           
-          broadcast(:sudden_death_eliminated, { name: loser.name })
+          broadcast(:sudden_death_eliminated, { names: eliminated_names, name: eliminated_names.first })
           
           # If game is finished, broadcast that too
           if next_status == :finished
@@ -655,14 +654,14 @@ module Api
           else
             # Game continues - broadcast updated round result without SD info
             broadcast(:sudden_death_complete, { 
-              eliminated: loser.name,
+              eliminated: eliminated_names,
               round_number: @game.round_number
             })
           end
           
           return ok({ 
             sudden_death_ended: true, 
-            eliminated: loser.name, 
+            eliminated: eliminated_names, 
             reason: "aggregate",
             next_status: next_status.to_s 
           })

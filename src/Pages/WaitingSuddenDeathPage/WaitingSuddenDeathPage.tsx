@@ -3,6 +3,14 @@ import styles from "./WaitingSuddenDeathPage.module.css";
 import { useParams, useNavigate } from "react-router-dom";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import Lottie from "lottie-react";
+import {
+  getEliminatedPath,
+  getStoredPlayerName,
+  getSuddenDeathEliminatedNames,
+  isPlayerEliminated,
+  isSuddenDeathQuestionRound,
+} from "../../lib/gameFlow";
+
 type LottieData = object;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,21 +57,32 @@ function WaitingSuddenDeathPage({
     };
   }, [lottieUrl]);
 
-  // Listen for game events to exit waiting when SD ends
   useGameChannel(gameCode, {
     onMessage: (msg) => {
-      if (msg.type === "round_ended" || msg.type === "sudden_death_eliminated") {
+      if (msg.type === "round_ended" || msg.type === "sudden_death_complete") {
         navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
       }
+
+      if (msg.type === "sudden_death_eliminated") {
+        sessionStorage.setItem("inSuddenDeath", "false");
+        const eliminatedNames = getSuddenDeathEliminatedNames(msg.payload);
+        if (isPlayerEliminated(getStoredPlayerName(), eliminatedNames)) {
+          navigate(getEliminatedPath(gameCode), { replace: true });
+          return;
+        }
+        navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+      }
+
       if (msg.type === "game_finished") {
         navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
       }
-      if (
-        msg.type === "question_started" &&
-        isRecord(msg.payload) &&
-        msg.payload.round_number !== 4
-      ) {
-        // Next regular round started
+
+      if (msg.type === "question_started" && isRecord(msg.payload)) {
+        const nextRound = msg.payload.round_number;
+        if (isSuddenDeathQuestionRound(nextRound)) {
+          return;
+        }
+
         navigate(`/game/${encodeURIComponent(gameCode)}/question`, {
           state: { question: msg.payload },
         });

@@ -7,6 +7,10 @@ import {
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { fetchFinalResults } from "../AdminLobbyPage/services/games.service";
 import {
+  getEliminatedPath,
+  getStoredPlayerName,
+  getSuddenDeathEliminatedNames,
+  isPlayerEliminated,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
   isSuddenDeathResult,
@@ -135,13 +139,33 @@ export default function PlayerRoundResultPage() {
   const hasFetchedRef = useRef(false);
   const isUnmountedRef = useRef(false);
   
-  const isEliminated = data?.eliminated_names?.includes(playerName) ?? false;
+  const isEliminated = isPlayerEliminated(playerName, data?.eliminated_names);
   const provisionalWinner = data?.leaderboard?.[0]?.name ?? null;
   useWinnerNavigation(data?.next_state, isEliminated, provisionalWinner);
+
+  useEffect(() => {
+    if (!playerName || !data) return;
+    if (isPlayerEliminated(playerName, data.eliminated_names)) {
+      navigate(getEliminatedPath(gameCode), { replace: true });
+    }
+  }, [playerName, data, gameCode, navigate]);
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
       if (isUnmountedRef.current) return;
+
+      if (msg.type === "sudden_death_eliminated" || msg.type === "sudden_death_complete") {
+        sessionStorage.setItem("inSuddenDeath", "false");
+        const eliminatedNames = getSuddenDeathEliminatedNames(msg.payload);
+        if (isPlayerEliminated(playerName || getStoredPlayerName(), eliminatedNames)) {
+          navigate(getEliminatedPath(gameCode), { replace: true });
+          return;
+        }
+
+        hasFetchedRef.current = false;
+        void fetchResultsFromAPI();
+        return;
+      }
 
       // Defensive: if any message carries sudden-death participants, set the flag immediately
       try {
@@ -159,8 +183,8 @@ export default function PlayerRoundResultPage() {
       }
 
       if (msg.type === "question_started") {
-        // Don't navigate eliminated players to the next question
         if (isEliminated) {
+          navigate(getEliminatedPath(gameCode), { replace: true });
           return;
         }
         

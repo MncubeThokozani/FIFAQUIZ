@@ -38,6 +38,74 @@ export function isPlayerInSuddenDeath(
   );
 }
 
+export function getStoredPlayerName(): string {
+  return (
+    sessionStorage.getItem("playerName") ??
+    localStorage.getItem("playerName") ??
+    ""
+  ).trim();
+}
+
+export function isPlayerEliminated(
+  playerName: unknown,
+  eliminatedNames: unknown
+): boolean {
+  const normalizedName = normalizeParticipantName(playerName);
+  if (!normalizedName) return false;
+
+  return normalizeParticipantNames(
+    Array.isArray(eliminatedNames) ? eliminatedNames : []
+  ).includes(normalizedName);
+}
+
+export function getEliminatedPath(gameCode: string): string {
+  return `/game/${encodeURIComponent(gameCode)}/eliminated`;
+}
+
+export function getSuddenDeathEliminatedNames(payload: unknown): string[] {
+  if (!payload || typeof payload !== "object") return [];
+
+  const record = payload as {
+    names?: unknown;
+    name?: unknown;
+    eliminated?: unknown;
+  };
+
+  if (Array.isArray(record.names)) {
+    return normalizeParticipantNames(record.names);
+  }
+
+  if (typeof record.name === "string" && record.name.trim()) {
+    return [record.name.trim()];
+  }
+
+  if (typeof record.eliminated === "string" && record.eliminated.trim()) {
+    return [record.eliminated.trim()];
+  }
+
+  if (Array.isArray(record.eliminated)) {
+    return normalizeParticipantNames(record.eliminated);
+  }
+
+  return [];
+}
+
+export function isPlayerEliminatedInState(
+  playerName: unknown,
+  players: Array<{ name?: unknown; eliminated?: unknown }> | undefined
+): boolean {
+  if (!players) return false;
+
+  const normalizedName = normalizeParticipantName(playerName);
+  if (!normalizedName) return false;
+
+  return players.some(
+    (player) =>
+      normalizeParticipantName(player.name) === normalizedName &&
+      Boolean(player.eliminated)
+  );
+}
+
 export function isSuddenDeathResult(
   roundNumber: unknown,
   suddenDeathPlayers: unknown

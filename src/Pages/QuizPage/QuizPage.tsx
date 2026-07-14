@@ -10,6 +10,11 @@ import {
   type QuestionResponseDTO,
 } from "../AdminLobbyPage/services/games.service";
 import {
+  getEliminatedPath,
+  getStoredPlayerName,
+  getSuddenDeathEliminatedNames,
+  isPlayerEliminated,
+  isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
 } from "../../lib/gameFlow";
@@ -119,25 +124,26 @@ export default function QuizPage() {
 
   const ensureSuddenDeathAccess = useCallback(
     async (newQuestion: QuestionResponseDTO): Promise<boolean> => {
-      if (!isSuddenDeathQuestionRound(newQuestion.round_number)) return true;
-      if (sessionStorage.getItem("inSuddenDeath") === "true") return true;
-
       try {
         const state = await fetchGameState(gameCode);
-        const me = (
-          sessionStorage.getItem("playerName") ||
-          localStorage.getItem("playerName") ||
-          ""
-        )
-          .toString()
-          .trim()
-          .toLowerCase();
+        const me = getStoredPlayerName();
+
+        if (isPlayerEliminatedInState(me, state.players)) {
+          sessionStorage.setItem("inSuddenDeath", "false");
+          setShowQuiz(false);
+          navigate(getEliminatedPath(gameCode), { replace: true });
+          return false;
+        }
+
+        if (!isSuddenDeathQuestionRound(newQuestion.round_number)) return true;
+        if (sessionStorage.getItem("inSuddenDeath") === "true") return true;
 
         if (isPlayerInSuddenDeath(me, state?.suddenDeathParticipants)) {
           sessionStorage.setItem("inSuddenDeath", "true");
           return true;
         }
       } catch {
+        if (!isSuddenDeathQuestionRound(newQuestion.round_number)) return true;
         // Treat an eligibility lookup failure as not eligible; the state poll
         // below will recover when the server is reachable again.
       }
@@ -225,9 +231,15 @@ export default function QuizPage() {
         }, ROUND_END_NAVIGATION_DELAY_MS);
       }
 
-      if (msg.type === "sudden_death_eliminated") {
-        console.log("SD elimination - navigating to player results");
-        setSdQuestionCount(0); // Reset SD counter
+      if (msg.type === "sudden_death_eliminated" || msg.type === "sudden_death_complete") {
+        console.log("SD elimination - refreshing player state");
+        setSdQuestionCount(0);
+        sessionStorage.setItem("inSuddenDeath", "false");
+        const eliminatedNames = getSuddenDeathEliminatedNames(msg.payload);
+        if (isPlayerEliminated(getStoredPlayerName(), eliminatedNames)) {
+          navigate(getEliminatedPath(gameCode), { replace: true });
+          return;
+        }
         navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
       }
     },

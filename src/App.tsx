@@ -37,6 +37,9 @@ const PlayerRoundResultPage = lazy(
 const WaitingSuddenDeathPage = lazy(
   () => import("./Pages/WaitingSuddenDeathPage/WaitingSuddenDeathPage")
 );
+const EliminatedPage = lazy(
+  () => import("./Pages/EliminatedPage/EliminatedPage")
+);
 
 function LoadingFallback() {
   return (
@@ -88,6 +91,7 @@ function App() {
             path="/game/:code/sudden-death-wait"
             element={<WaitingSuddenDeathPage />}
           />
+          <Route path="/game/:code/eliminated" element={<EliminatedPage />} />
           <Route path="/game/:code/winner" element={<WinnerPage />} />
         </Routes>
       </Suspense>

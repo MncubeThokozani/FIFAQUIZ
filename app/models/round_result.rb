@@ -22,6 +22,7 @@ class RoundResult < ApplicationRecord
         leaderboard: payload[:leaderboard] || [],
         eliminated_names: payload[:eliminated_names] || [],
         next_state: (payload[:next_state] || game&.status).to_s,
+        sudden_death_players: payload[:sudden_death_players] || [],
         final: true,
         result_id: id,
         timestamp: Time.current.to_i
