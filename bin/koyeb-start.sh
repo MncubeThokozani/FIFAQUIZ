@@ -20,5 +20,8 @@ fi
 # Keep DB question text/options aligned with db/questions.yml on every deploy.
 bundle exec rails db:seed
 
+# Ignore dashboard env if set — the Solid Queue Puma plugin breaks on Puma 7.
+unset SOLID_QUEUE_IN_PUMA
+
 bundle exec puma -C config/puma.rb
 
