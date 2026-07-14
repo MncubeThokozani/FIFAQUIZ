@@ -136,11 +136,6 @@ export default function PlayerRoundAnswersPage() {
         return;
       }
 
-      if (msg.type === "game_finished") {
-        navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
-        return;
-      }
-
       if (msg.type === "countdown_started" && isRecord(msg.payload)) {
         navigate(getCountdownPath(gameCode, false));
         return;

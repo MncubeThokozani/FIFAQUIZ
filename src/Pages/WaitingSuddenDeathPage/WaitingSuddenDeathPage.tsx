@@ -8,9 +8,7 @@ import {
   getEliminatedPath,
   getCountdownPath,
   getStoredPlayerName,
-  getSuddenDeathEliminatedNames,
   getPlayerRoundAnswersPath,
-  isPlayerEliminated,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
@@ -80,11 +78,6 @@ function WaitingSuddenDeathPage({
 
       if (msg.type === "sudden_death_eliminated") {
         sessionStorage.setItem("inSuddenDeath", "false");
-        const eliminatedNames = getSuddenDeathEliminatedNames(msg.payload);
-        if (isPlayerEliminated(getStoredPlayerName(), eliminatedNames)) {
-          navigate(getEliminatedPath(gameCode), { replace: true });
-          return;
-        }
 
         window.setTimeout(() => {
           navigate(
@@ -94,7 +87,9 @@ function WaitingSuddenDeathPage({
       }
 
       if (msg.type === "game_finished") {
-        navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
+        navigate(
+          getPlayerRoundAnswersPath(gameCode, SUDDEN_DEATH_QUESTION_ROUND_NUMBER)
+        );
       }
 
       if (msg.type === "countdown_started" && isRecord(msg.payload)) {

@@ -344,6 +344,7 @@
     radial-gradient(circle at 50% 25%, rgba(244, 195, 0, 0.16), transparent 34%),
     linear-gradient(135deg, #021003 0%, #007A33 100%);
   overflow: hidden;
+  color: #FFFFFF;
 }
 
 .bgVideo {
@@ -370,6 +371,7 @@
   max-height: 90vh;
   overflow-y: auto;
   backdrop-filter: blur(10px);
+  color: #FFFFFF;
 }
 
 .header {
@@ -701,4 +703,3 @@
   margin: 0.5rem 0 0 0;
   font-weight: 500;
 }
-

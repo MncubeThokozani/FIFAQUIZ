@@ -9,6 +9,7 @@ import { fetchFinalResults } from "../AdminLobbyPage/services/games.service";
 import {
   getEliminatedPath,
   getCountdownPath,
+  getPlayerRoundAnswersPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
   isPlayerEliminated,
@@ -17,6 +18,7 @@ import {
   isSuddenDeathResult,
 } from "../../lib/gameFlow";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
+import { SUDDEN_DEATH_QUESTION_ROUND_NUMBER } from "../../constants/game";
 import styles from "./PlayerRoundResultPage.module.css";
 
 interface LeaderboardEntry {
@@ -159,14 +161,9 @@ export default function PlayerRoundResultPage() {
 
       if (msg.type === "sudden_death_eliminated" || msg.type === "sudden_death_complete") {
         sessionStorage.setItem("inSuddenDeath", "false");
-        const eliminatedNames = getSuddenDeathEliminatedNames(msg.payload);
-        if (isPlayerEliminated(playerName || getStoredPlayerName(), eliminatedNames)) {
-          navigate(getEliminatedPath(gameCode), { replace: true });
-          return;
-        }
-
-        hasFetchedRef.current = false;
-        void fetchResultsFromAPI();
+        navigate(
+          getPlayerRoundAnswersPath(gameCode, SUDDEN_DEATH_QUESTION_ROUND_NUMBER)
+        );
         return;
       }
 
@@ -757,7 +754,7 @@ export default function PlayerRoundResultPage() {
     data?.next_state
   );
   
-  const topThree = data.leaderboard.slice(0, 3);
+  const leaderboardEntries = data.leaderboard;
   const playerRank =
     data.leaderboard.findIndex((entry) => entry.name === playerName) + 1;
 
@@ -787,7 +784,7 @@ export default function PlayerRoundResultPage() {
           </div>
         ) : (
           <div className={styles.qualifiedStatus}>
-            <div className={styles.statusIcon}>🚀</div>
+            <div className={styles.statusIcon}>⚽</div>
             <h3 className={styles.statusTitle}>You Qualified!</h3>
             <p className={styles.statusMessage}>
               Great job! You're moving on to the next round.
@@ -811,26 +808,37 @@ export default function PlayerRoundResultPage() {
           </div>
         )}
 
-        {/* Top 3 Players */}
+        {/* Full Leaderboard */}
         <div className={styles.topThreeSection}>
-          <h3 className={styles.sectionTitle}>🏆 Top 3 Players</h3>
+          <h3 className={styles.sectionTitle}>⚽ Leaderboard</h3>
           <div className={styles.topThree}>
-            {topThree.map((entry, index) => (
-              <div
-                key={index}
-                className={`${styles.topThreeCard} ${
-                  styles[`rank${index + 1}`]
-                }`}
-              >
-                <div className={styles.medal}>
-                  {index === 0 ? "🥇" : index === 1 ? "🥈" : "🥉"}
+            {leaderboardEntries.map((entry, index) => {
+              const rankClass =
+                index < 3 ? styles[`rank${index + 1}`] : "";
+
+              return (
+                <div
+                  key={entry.name}
+                  className={`${styles.topThreeCard} ${rankClass}`}
+                >
+                  <div className={styles.medal}>
+                    {index === 0
+                      ? "🥇"
+                      : index === 1
+                        ? "🥈"
+                        : index === 2
+                          ? "🥉"
+                          : "⚽"}
+                  </div>
+                  <div className={styles.topThreeName}>{entry.name}</div>
+                  <div className={styles.topThreeScore}>
+                    {isShowingSuddenDeathResults
+                      ? `${entry.round_score} pts (SD)`
+                      : `${entry.round_score} pts`}
+                  </div>
                 </div>
-                <div className={styles.topThreeName}>{entry.name}</div>
-                <div className={styles.topThreeScore}>
-                  {isShowingSuddenDeathResults ? `${entry.round_score} pts (SD)` : `${entry.round_score} pts`}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 

@@ -12,12 +12,11 @@ import {
   type QuestionResponseDTO,
 } from "../AdminLobbyPage/services/games.service";
 import {
+  getAnswersReviewRound,
   getEliminatedPath,
   getStoredPlayerName,
-  getSuddenDeathEliminatedNames,
   getPlayerRoundAnswersPath,
   isCountdownPayload,
-  isPlayerEliminated,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
@@ -163,6 +162,14 @@ export default function QuizPage() {
     try {
       const state = await fetchGameState(gameCode);
       const me = getStoredPlayerName();
+      const reviewRound = getAnswersReviewRound(state);
+
+      if (reviewRound) {
+        navigate(getPlayerRoundAnswersPath(gameCode, reviewRound), {
+          replace: true,
+        });
+        return;
+      }
 
       if (isPlayerEliminatedInState(me, state.players)) {
         sessionStorage.setItem("inSuddenDeath", "false");
@@ -256,11 +263,6 @@ export default function QuizPage() {
 
       if (msg.type === "sudden_death_eliminated" || msg.type === "sudden_death_complete") {
         sessionStorage.setItem("inSuddenDeath", "false");
-        const eliminatedNames = getSuddenDeathEliminatedNames(msg.payload);
-        if (isPlayerEliminated(getStoredPlayerName(), eliminatedNames)) {
-          navigate(getEliminatedPath(gameCode), { replace: true });
-          return;
-        }
 
         window.setTimeout(() => {
           navigate(

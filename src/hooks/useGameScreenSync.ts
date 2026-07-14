@@ -118,6 +118,17 @@ function resolvePlayerScreen(
   currentPath: string
 ): ScreenTarget | null {
   const playerName = getStoredPlayerName();
+  const reviewRound = getAnswersReviewRound(state);
+
+  // Everyone should see the answer review before moving to an eliminated or
+  // winner screen. This is especially important after sudden death, because
+  // the losing player is marked as eliminated before the review is revealed.
+  if (reviewRound) {
+    const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
+    return currentPath.endsWith("/player-round-answers")
+      ? null
+      : { path: answersPath };
+  }
 
   if (isPlayerEliminatedInState(playerName, state.players)) {
     const eliminatedPath = getEliminatedPath(gameCode);
@@ -125,14 +136,6 @@ function resolvePlayerScreen(
   }
 
   if (state.status === "finished") {
-    const reviewRound = getAnswersReviewRound(state);
-    if (reviewRound) {
-      const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
-      return currentPath.endsWith("/player-round-answers")
-        ? null
-        : { path: answersPath };
-    }
-
     if (!currentPath.endsWith("/winner")) {
       return { path: encodeGamePath(gameCode, "/winner") };
     }
@@ -164,14 +167,6 @@ function resolvePlayerScreen(
 
   if (state.status === "sudden_death") {
     if (!state.suddenDeathActive) {
-      const reviewRound = getAnswersReviewRound(state);
-      if (reviewRound) {
-        const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
-        return currentPath.endsWith("/player-round-answers")
-          ? null
-          : { path: answersPath };
-      }
-
       const resultPath = encodeGamePath(gameCode, "/round-result");
       return currentPath === resultPath ? null : { path: resultPath };
     }
@@ -183,14 +178,6 @@ function resolvePlayerScreen(
 
     const quizPath = getQuizPath(gameCode);
     return currentPath.endsWith("/question") ? null : { path: quizPath };
-  }
-
-  const reviewRound = getAnswersReviewRound(state);
-  if (reviewRound) {
-    const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
-    return currentPath.endsWith("/player-round-answers")
-      ? null
-      : { path: answersPath };
   }
 
   if (state.status === "between_rounds") {
