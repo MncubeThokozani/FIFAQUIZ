@@ -9,11 +9,16 @@ import {
   getCountdownPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
+  getPlayerRoundAnswersPath,
   isPlayerEliminated,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
 } from "../../lib/gameFlow";
+import {
+  ROUND_END_NAVIGATION_DELAY_MS,
+  SUDDEN_DEATH_QUESTION_ROUND_NUMBER,
+} from "../../constants/game";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 
 type LottieData = object;
@@ -66,7 +71,11 @@ function WaitingSuddenDeathPage({
   useGameChannel(gameCode, {
     onMessage: (msg) => {
       if (msg.type === "round_ended" || msg.type === "sudden_death_complete") {
-        navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+        window.setTimeout(() => {
+          navigate(
+            getPlayerRoundAnswersPath(gameCode, SUDDEN_DEATH_QUESTION_ROUND_NUMBER)
+          );
+        }, ROUND_END_NAVIGATION_DELAY_MS);
       }
 
       if (msg.type === "sudden_death_eliminated") {
@@ -76,7 +85,12 @@ function WaitingSuddenDeathPage({
           navigate(getEliminatedPath(gameCode), { replace: true });
           return;
         }
-        navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+
+        window.setTimeout(() => {
+          navigate(
+            getPlayerRoundAnswersPath(gameCode, SUDDEN_DEATH_QUESTION_ROUND_NUMBER)
+          );
+        }, ROUND_END_NAVIGATION_DELAY_MS);
       }
 
       if (msg.type === "game_finished") {

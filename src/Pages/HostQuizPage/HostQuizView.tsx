@@ -13,7 +13,10 @@ import {
   isSuddenDeathQuestionRound,
   type CountdownStartedPayload,
 } from "../../lib/gameFlow";
-import { ROUND_END_NAVIGATION_DELAY_MS } from "../../constants/game";
+import {
+  ROUND_END_NAVIGATION_DELAY_MS,
+  SUDDEN_DEATH_QUESTION_ROUND_NUMBER,
+} from "../../constants/game";
 import CountDown from "../CountDownPage/CountDown";
 import "./HostQuizView.css";
 
@@ -272,8 +275,8 @@ export default function HostQuizView() {
         scheduleRoundAnswersNavigation(getRoundNumber(msg.payload));
       }
 
-      if (msg.type === "sudden_death_eliminated") {
-        navigate(`/game/${encodeURIComponent(gameCode)}/leaderboard`);
+      if (msg.type === "sudden_death_eliminated" || msg.type === "sudden_death_complete") {
+        scheduleRoundAnswersNavigation(SUDDEN_DEATH_QUESTION_ROUND_NUMBER);
       }
 
       if (msg.type === "game_finished") {
@@ -299,11 +302,7 @@ export default function HostQuizView() {
       }
 
       if (result.sudden_death_ended) {
-        navigate(
-          result.next_status === "finished"
-            ? `/game/${encodeURIComponent(gameCode)}/winner`
-            : `/game/${encodeURIComponent(gameCode)}/leaderboard`
-        );
+        scheduleRoundAnswersNavigation(SUDDEN_DEATH_QUESTION_ROUND_NUMBER);
         return;
       }
 

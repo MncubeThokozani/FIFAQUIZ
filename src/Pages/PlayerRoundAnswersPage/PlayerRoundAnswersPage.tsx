@@ -9,6 +9,7 @@ import { ApiError } from "../../lib/errors";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import { getCountdownPath } from "../../lib/gameFlow";
+import { getRoundAnswersTitle } from "../../lib/gameFlow";
 import styles from "../HostRoundAnswersPage/HostRoundAnswersPage.module.css";
 
 function getAnswerLabel(index: number): string {
@@ -199,7 +200,7 @@ export default function PlayerRoundAnswersPage() {
         <div>
           <span className={styles.eyebrow}>Game Code: {gameCode}</span>
           <h1 className={styles.title}>
-            Round {data?.round_number ?? "-"} Answers
+            {getRoundAnswersTitle(data?.round_number)}
           </h1>
         </div>
       </header>

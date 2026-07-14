@@ -9,6 +9,9 @@ import {
   getHostQuizPath,
   getQuizPath,
   getStoredPlayerName,
+  getAnswersReviewRound,
+  getHostRoundAnswersPath,
+  getPlayerRoundAnswersPath,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   type CountdownStartedPayload,
@@ -50,6 +53,12 @@ function resolveHostScreen(
   currentPath: string
 ): ScreenTarget | null {
   if (state.status === "finished") {
+    const reviewRound = getAnswersReviewRound(state);
+    if (reviewRound) {
+      const answersPath = getHostRoundAnswersPath(gameCode, reviewRound);
+      return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
+    }
+
     if (!currentPath.endsWith("/winner")) {
       return { path: encodeGamePath(gameCode, "/winner") };
     }
@@ -73,6 +82,12 @@ function resolveHostScreen(
 
   if (state.status === "sudden_death") {
     if (!state.suddenDeathActive) {
+      const reviewRound = getAnswersReviewRound(state);
+      if (reviewRound) {
+        const answersPath = getHostRoundAnswersPath(gameCode, reviewRound);
+        return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
+      }
+
       const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
       return currentPath === leaderboardPath ? null : { path: leaderboardPath };
     }
@@ -81,16 +96,17 @@ function resolveHostScreen(
     return currentPath.endsWith("/host") ? null : { path: hostPath };
   }
 
+  const reviewRound = getAnswersReviewRound(state);
+  if (reviewRound) {
+    const answersPath = getHostRoundAnswersPath(gameCode, reviewRound);
+    return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
+  }
+
   if (state.status === "between_rounds") {
     if (state.roundResultRevealed) {
       const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
       return currentPath === leaderboardPath ? null : { path: leaderboardPath };
     }
-
-    const roundQuery =
-      state.roundNumber > 0 ? `?round_number=${state.roundNumber}` : "";
-    const answersPath = encodeGamePath(gameCode, `/round-answers${roundQuery}`);
-    return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
   }
 
   return null;
@@ -109,6 +125,14 @@ function resolvePlayerScreen(
   }
 
   if (state.status === "finished") {
+    const reviewRound = getAnswersReviewRound(state);
+    if (reviewRound) {
+      const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
+      return currentPath.endsWith("/player-round-answers")
+        ? null
+        : { path: answersPath };
+    }
+
     if (!currentPath.endsWith("/winner")) {
       return { path: encodeGamePath(gameCode, "/winner") };
     }
@@ -140,6 +164,14 @@ function resolvePlayerScreen(
 
   if (state.status === "sudden_death") {
     if (!state.suddenDeathActive) {
+      const reviewRound = getAnswersReviewRound(state);
+      if (reviewRound) {
+        const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
+        return currentPath.endsWith("/player-round-answers")
+          ? null
+          : { path: answersPath };
+      }
+
       const resultPath = encodeGamePath(gameCode, "/round-result");
       return currentPath === resultPath ? null : { path: resultPath };
     }
@@ -153,21 +185,19 @@ function resolvePlayerScreen(
     return currentPath.endsWith("/question") ? null : { path: quizPath };
   }
 
+  const reviewRound = getAnswersReviewRound(state);
+  if (reviewRound) {
+    const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
+    return currentPath.endsWith("/player-round-answers")
+      ? null
+      : { path: answersPath };
+  }
+
   if (state.status === "between_rounds") {
     if (state.roundResultRevealed) {
       const resultPath = encodeGamePath(gameCode, "/round-result");
       return currentPath === resultPath ? null : { path: resultPath };
     }
-
-    const roundQuery =
-      state.roundNumber > 0 ? `?round_number=${state.roundNumber}` : "";
-    const answersPath = encodeGamePath(
-      gameCode,
-      `/player-round-answers${roundQuery}`
-    );
-    return currentPath.endsWith("/player-round-answers")
-      ? null
-      : { path: answersPath };
   }
 
   return null;

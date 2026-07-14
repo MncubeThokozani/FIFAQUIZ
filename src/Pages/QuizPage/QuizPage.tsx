@@ -15,6 +15,7 @@ import {
   getEliminatedPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
+  getPlayerRoundAnswersPath,
   isCountdownPayload,
   isPlayerEliminated,
   isPlayerEliminatedInState,
@@ -23,7 +24,10 @@ import {
   isCountdownExpired,
   type CountdownStartedPayload,
 } from "../../lib/gameFlow";
-import { ROUND_END_NAVIGATION_DELAY_MS } from "../../constants/game";
+import {
+  ROUND_END_NAVIGATION_DELAY_MS,
+  SUDDEN_DEATH_QUESTION_ROUND_NUMBER,
+} from "../../constants/game";
 
 type LocationState = {
   question?: QuestionResponseDTO;
@@ -257,7 +261,12 @@ export default function QuizPage() {
           navigate(getEliminatedPath(gameCode), { replace: true });
           return;
         }
-        navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+
+        window.setTimeout(() => {
+          navigate(
+            getPlayerRoundAnswersPath(gameCode, SUDDEN_DEATH_QUESTION_ROUND_NUMBER)
+          );
+        }, ROUND_END_NAVIGATION_DELAY_MS);
       }
     },
   });

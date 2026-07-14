@@ -31,10 +31,12 @@ module Api
           []
         end
 
-        round_result_revealed = RoundResult.exists?(
+        round_result = RoundResult.find_by(
           game_id: @game.id,
           round_number: @game.round_number
         )
+        round_result_revealed = round_result.present? &&
+          !sudden_death_review_pending?(round_result)
         sudden_death_active = @game.sudden_death? && (
           @game.countdown_ends_at.present? ||
           @game.question_end_at.present? ||
@@ -51,7 +53,8 @@ module Api
           round_result_revealed: round_result_revealed,
           sudden_death_active: sudden_death_active,
           players: players,
-          sudden_death_participants: sd_participants
+          sudden_death_participants: sd_participants,
+          review_round_number: review_round_number
         })
       end
 
@@ -244,7 +247,18 @@ module Api
       def round_result
         round = @game.round_number
         existing = RoundResult.find_by(game_id: @game.id, round_number: round)
-        return ok(normalized_round_result_payload(existing, round)) if existing
+        if existing
+          if sudden_death_review_pending?(existing)
+            token = request.headers["X-Host-Token"].to_s
+            unless token.present? && token == @game.host_token
+              return render_api_error(code: "not_revealed", message: "Leaderboard not revealed yet", status: 422)
+            end
+
+            clear_sudden_death_review_pending!(existing)
+          end
+
+          return ok(normalized_round_result_payload(existing, round))
+        end
 
         unless @game.between_rounds?
           return render_api_error(code: "bad_state", message: "Not between rounds", status: 422)
@@ -436,6 +450,10 @@ module Api
       def resolve_round_for_answers
         requested_round = positive_integer_param(:round_number) || positive_integer_param(:round)
 
+        if requested_round == 5 && sudden_death_answers_available?
+          return 5
+        end
+
         # After a round ends the game sits in between_rounds with round_number set
         # to the round that just finished. This is the canonical review window.
         if @game.between_rounds?
@@ -482,6 +500,8 @@ module Api
         round = round.to_i
         return false unless round.positive?
 
+        return sudden_death_answers_available? if round == 5
+
         last_processed_round = @game.last_processed_round.to_i
         current_round = @game.round_number.to_i
         max_completed_round = if @game.between_rounds? || @game.sudden_death? || @game.finished?
@@ -526,7 +546,58 @@ module Api
         scope = Question.where(round_number: round).order(:id)
         return scope.limit(5) if (1..4).cover?(round.to_i)
 
+        if round.to_i == 5
+          group_size = 5
+          round_index = [[@game.round_number.to_i - 1, 0].max, 3].min
+          group_start = round_index * group_size
+          return scope.offset(group_start).limit(group_size)
+        end
+
         scope
+      end
+
+      SUDDEN_DEATH_ROUND_NUMBER = 5
+
+      def sudden_death_question_ids
+        Question.where(round_number: SUDDEN_DEATH_ROUND_NUMBER).pluck(:id)
+      end
+
+      def sudden_death_answers_available?
+        return false unless @game.between_rounds? || @game.finished?
+        return false if @game.sudden_death?
+
+        sd_ids = sudden_death_question_ids
+        return false if sd_ids.empty?
+
+        Submission.where(game: @game, question_id: sd_ids).exists?
+      end
+
+      def sudden_death_review_pending?(round_result = nil)
+        round_result ||= RoundResult.find_by(game_id: @game.id, round_number: @game.round_number)
+        return false unless round_result
+
+        ActiveModel::Type::Boolean.new.cast(round_result.payload["sudden_death_review_pending"])
+      end
+
+      def clear_sudden_death_review_pending!(round_result)
+        return unless sudden_death_review_pending?(round_result)
+
+        round_result.update!(payload: round_result.payload.merge("sudden_death_review_pending" => false))
+        broadcast_state_changed!
+      end
+
+      def review_round_number
+        round_result = RoundResult.find_by(game_id: @game.id, round_number: @game.round_number)
+
+        if sudden_death_review_pending?(round_result) && sudden_death_answers_available?
+          return SUDDEN_DEATH_ROUND_NUMBER
+        end
+
+        if @game.between_rounds? && round_result.nil? && @game.round_number.to_i.positive?
+          return @game.round_number
+        end
+
+        nil
       end
 
       def start_current_question!
@@ -698,6 +769,7 @@ module Api
               updated_payload["sudden_death_players"] = []
               updated_payload["sudden_death_eliminations_needed"] = nil
               updated_payload["next_state"] = next_status.to_s
+              updated_payload["sudden_death_review_pending"] = true
               round_result.update!(payload: updated_payload)
             end
           

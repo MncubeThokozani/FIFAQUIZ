@@ -10,9 +10,11 @@ import {
 } from "../AdminLobbyPage/services/games.service";
 import {
   getCountdownPath,
+  getHostRoundAnswersPath,
   isSuddenDeathQuestionRound,
   isSuddenDeathResult,
 } from "../../lib/gameFlow";
+import { SUDDEN_DEATH_QUESTION_ROUND_NUMBER } from "../../constants/game";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import styles from "./HostLeaderboardPage.module.css";
@@ -464,12 +466,9 @@ export default function HostLeaderboardPage() {
       }
 
       if (result.sudden_death_ended) {
-        if (result.next_status === "finished") {
-          navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
-        } else {
-          const rr = await fetchRoundResult(gameCode, getHostToken());
-          setData(normalizeRoundResult(rr));
-        }
+        navigate(
+          getHostRoundAnswersPath(gameCode, SUDDEN_DEATH_QUESTION_ROUND_NUMBER)
+        );
         return;
       }
 

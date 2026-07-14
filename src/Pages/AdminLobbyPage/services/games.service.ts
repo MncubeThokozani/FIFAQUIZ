@@ -96,6 +96,7 @@ function mapState(dto: GameStateResponseDTO): GameState {
     suddenDeathActive: !!d.sudden_death_active,
     players: (d.players || []).map(mapPlayer),
     suddenDeathParticipants: d.sudden_death_participants || [],
+    reviewRoundNumber: typeof d.review_round_number === "number" ? d.review_round_number : 0,
   };
 }
 
@@ -429,6 +430,9 @@ export function transformChannelState(payload: unknown): GameState | null {
       ),
       suddenDeathActive: Boolean(
         statePayload.sudden_death_active ?? statePayload.suddenDeathActive
+      ),
+      reviewRoundNumber: asNumber(
+        statePayload.review_round_number ?? statePayload.reviewRoundNumber
       ),
     };
   } catch (err) {

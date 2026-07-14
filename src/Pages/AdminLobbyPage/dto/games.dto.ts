@@ -16,6 +16,7 @@ export type GameStateDTO = {
   sudden_death_active?: boolean;
   players: ApiPlayerDTO[];
   sudden_death_participants: unknown[];
+  review_round_number?: number | null;
 };
 
 export type GameStateResponseDTO = {

@@ -16,4 +16,5 @@ export type GameState = {
   suddenDeathActive: boolean;
   players: Player[];
   suddenDeathParticipants: unknown[];
+  reviewRoundNumber: number;
 };

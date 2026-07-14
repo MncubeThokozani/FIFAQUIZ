@@ -45,6 +45,48 @@ export function isSuddenDeathQuestionRound(roundNumber: unknown): boolean {
   return roundNumber === SUDDEN_DEATH_QUESTION_ROUND_NUMBER;
 }
 
+export function getRoundAnswersQuery(roundNumber: number): string {
+  return roundNumber > 0 ? `?round_number=${roundNumber}` : "";
+}
+
+export function getHostRoundAnswersPath(gameCode: string, roundNumber: number): string {
+  return encodeGamePath(gameCode, `/round-answers${getRoundAnswersQuery(roundNumber)}`);
+}
+
+export function getPlayerRoundAnswersPath(gameCode: string, roundNumber: number): string {
+  return encodeGamePath(
+    gameCode,
+    `/player-round-answers${getRoundAnswersQuery(roundNumber)}`
+  );
+}
+
+function encodeGamePath(gameCode: string, suffix: string): string {
+  return `/game/${encodeURIComponent(gameCode)}${suffix}`;
+}
+
+export function getAnswersReviewRound(state: {
+  status: string;
+  roundNumber: number;
+  roundResultRevealed: boolean;
+  reviewRoundNumber: number;
+}): number | null {
+  if (state.reviewRoundNumber > 0) {
+    return state.reviewRoundNumber;
+  }
+
+  if (state.status === "between_rounds" && !state.roundResultRevealed && state.roundNumber > 0) {
+    return state.roundNumber;
+  }
+
+  return null;
+}
+
+export function getRoundAnswersTitle(roundNumber: unknown): string {
+  return isSuddenDeathQuestionRound(roundNumber)
+    ? "Sudden Death Answers"
+    : `Round ${roundNumber ?? "-"} Answers`;
+}
+
 export function normalizeParticipantName(value: unknown): string {
   if (typeof value === "string") return value.trim().toLowerCase();
 

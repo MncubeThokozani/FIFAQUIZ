@@ -7,6 +7,7 @@ import {
 } from "../AdminLobbyPage/services/games.service";
 import { ApiError } from "../../lib/errors";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
+import { getRoundAnswersTitle } from "../../lib/gameFlow";
 import styles from "./HostRoundAnswersPage.module.css";
 
 function getAnswerLabel(index: number): string {
@@ -158,7 +159,7 @@ export default function HostRoundAnswersPage() {
         <div>
           <span className={styles.eyebrow}>Game Code: {gameCode}</span>
           <h1 className={styles.title}>
-            Round {data?.round_number ?? "-"} Answers
+            {getRoundAnswersTitle(data?.round_number)}
           </h1>
         </div>
         <button

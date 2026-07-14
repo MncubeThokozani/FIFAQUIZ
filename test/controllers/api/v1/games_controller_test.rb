@@ -181,4 +181,59 @@ class Api::V1::GamesControllerTest < ActionDispatch::IntegrationTest
     assert_not_predicate survivor.reload, :eliminated?
     assert_not_predicate safe.reload, :eliminated?
   end
+
+  test "sudden death round answers are available after sudden death completes" do
+    game = Game.create!
+    game.players.create!(name: "Host", is_host: true, ready: true)
+    player = game.players.create!(name: "Alice", is_host: false, ready: true)
+    seed_round_questions(1)
+    seed_round_questions(5)
+
+    sd_question = Question.where(round_number: 5).order(:id).first
+    Submission.create!(
+      game: game,
+      player: player,
+      question: sd_question,
+      selected_index: 1,
+      correct: true,
+      latency_ms: 100,
+      submitted_at: Time.current
+    )
+
+    RoundResult.create!(
+      game: game,
+      round_number: 1,
+      payload: {
+        "round" => 1,
+        "round_number" => 1,
+        "leaderboard" => [{ "name" => "Alice", "round_score" => 5 }],
+        "eliminated_names" => [],
+        "next_state" => "between_rounds",
+        "sudden_death_review_pending" => true
+      }
+    )
+
+    game.update!(
+      status: :between_rounds,
+      round_number: 1,
+      last_processed_round: 1,
+      question_end_at: nil
+    )
+
+    get "/api/v1/games/#{game.code}/round_answers",
+        params: { round_number: 5 },
+        headers: { "X-Host-Token" => game.host_token }
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal 5, body.dig("data", "round_number")
+    assert_equal 5, body.dig("data", "questions").length
+
+    get "/api/v1/games/#{game.code}/state"
+
+    assert_response :success
+    state = JSON.parse(response.body).fetch("data")
+    assert_equal 5, state.fetch("review_round_number")
+    assert_equal false, state.fetch("round_result_revealed")
+  end
 end

@@ -388,7 +388,7 @@
 .title {
   font-size: 1.8rem;
   font-weight: 700;
-  color: #007A33;
+  color: #FFFFFF;
   margin: 0;
   text-shadow: 0 0 20px rgba(244, 195, 0, 0.6), 0 4px 8px rgba(0, 0, 0, 0.3);
 }
@@ -429,7 +429,7 @@
 
 .statusMessage {
   font-size: 1rem;
-  color: #EAEAEA;
+  color: #FFFFFF;
   margin: 0.5rem 0 0 0;
 }
 
@@ -437,7 +437,7 @@
   margin-top: 1rem;
   font-size: 1.2rem;
   font-weight: 700;
-  color: #007A33;
+  color: #FFFFFF;
   padding: 0.5rem 1rem;
   background: rgba(244, 195, 0, 0.2);
   border-radius: 8px;
@@ -460,7 +460,7 @@
 .sectionTitle {
   font-size: 1.3rem;
   font-weight: 700;
-  color: #007A33;
+  color: #FFFFFF;
   margin-bottom: 1rem;
   text-align: center;
   text-shadow: 0 0 15px rgba(244, 195, 0, 0.6);
@@ -522,8 +522,8 @@
 .topThreeScore {
   font-size: 1.2rem;
   font-weight: 700;
-  color: #007A33;
-  text-shadow: 0 0 10px rgba(0, 122, 51, 0.6);
+  color: #FFFFFF;
+  text-shadow: 0 0 10px rgba(244, 195, 0, 0.4);
 }
 
 /* Eliminated Section */
@@ -544,7 +544,7 @@
   border: 2px solid rgba(244, 195, 0, 0.35);
   border-radius: 8px;
   font-weight: 600;
-  color: var(--quiz-ink);
+  color: #FFFFFF;
   box-shadow: 0 0 10px rgba(244, 195, 0, 0.25);
 }
 
@@ -560,7 +560,7 @@
 .suddenDeathAlert {
   background: rgba(244, 195, 0, 0.2);
   border: 2px solid #F4C300;
-  color: var(--quiz-ink);
+  color: #FFFFFF;
   box-shadow: 0 0 20px rgba(244, 195, 0, 0.4);
 }
 
@@ -576,20 +576,20 @@
   display: block;
   font-size: 1.1rem;
   margin-bottom: 0.25rem;
-  color: #007A33;
+  color: #FFFFFF;
   text-shadow: 0 0 10px rgba(244, 195, 0, 0.6);
 }
 
 .finishedAlert strong {
-  color: #007A33;
-  text-shadow: 0 0 10px rgba(0, 122, 51, 0.6);
+  color: #FFFFFF;
+  text-shadow: 0 0 10px rgba(244, 195, 0, 0.6);
 }
 
 .suddenDeathAlert p,
 .finishedAlert p {
   margin: 0;
   font-size: 0.95rem;
-  color: #EAEAEA;
+  color: #FFFFFF;
 }
 
 .waitingMessage {
@@ -598,7 +598,7 @@
   background: rgba(244, 195, 0, 0.15);
   border: 1px solid rgba(244, 195, 0, 0.35);
   border-radius: 8px;
-  color: #007A33;
+  color: #FFFFFF;
   font-weight: 600;
   font-size: 0.95rem;
   box-shadow: 0 0 15px rgba(244, 195, 0, 0.2);
@@ -690,14 +690,14 @@
 .suddenDeathTitle {
   font-size: 1.4rem;
   font-weight: 700;
-  color: #007A33;
+  color: #FFFFFF;
   margin: 0.5rem 0;
   text-shadow: 0 0 15px rgba(244, 195, 0, 0.6);
 }
 
 .suddenDeathMessage {
   font-size: 1rem;
-  color: #EAEAEA;
+  color: #FFFFFF;
   margin: 0.5rem 0 0 0;
   font-weight: 500;
 }

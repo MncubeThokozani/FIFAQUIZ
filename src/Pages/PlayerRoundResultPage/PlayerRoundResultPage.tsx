@@ -770,7 +770,7 @@ export default function PlayerRoundResultPage() {
       <div className={styles.card}>
         {/* Header */}
         <div className={styles.header}>
-          <div className={styles.headerIcon}>🤖</div>
+          <div className={styles.headerIcon}>⚽</div>
           <h2 className={styles.title}>
             {isShowingSuddenDeathResults ? "⚡ Sudden Death Results!" : `Round ${data.round_number ?? data.round} Complete!`}
           </h2>
