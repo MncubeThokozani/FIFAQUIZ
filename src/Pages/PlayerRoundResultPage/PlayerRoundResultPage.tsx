@@ -815,6 +815,10 @@ export default function PlayerRoundResultPage() {
             {leaderboardEntries.map((entry, index) => {
               const rankClass =
                 index < 3 ? styles[`rank${index + 1}`] : "";
+              const wasEliminated = isPlayerEliminated(
+                entry.name,
+                data.eliminated_names
+              );
 
               return (
                 <div
@@ -832,7 +836,9 @@ export default function PlayerRoundResultPage() {
                   </div>
                   <div className={styles.topThreeName}>{entry.name}</div>
                   <div className={styles.topThreeScore}>
-                    {isShowingSuddenDeathResults
+                    {wasEliminated
+                      ? "Eliminated"
+                      : isShowingSuddenDeathResults
                       ? `${entry.round_score} pts (SD)`
                       : `${entry.round_score} pts`}
                   </div>
