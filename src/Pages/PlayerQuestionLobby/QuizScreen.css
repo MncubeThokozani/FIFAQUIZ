@@ -15,36 +15,24 @@
   font-family: Poppins, sans-serif;
 }
 
-.progress-bar-container {
-  display: flex;
-  width: clamp(450px, 50%, 630px);
+.quiz-screen .game-timer-panel.player-game-timer {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  transform: none;
+  width: clamp(560px, 62%, 780px);
   max-width: calc(100% - 32px);
-  gap: 10px;
-  justify-content: center;
-  margin-bottom: 22px;
-}
-
-.progress-bar-item {
-  flex: 1 1 0;
-  max-width: 64px;
-  height: 8px;
-  border-radius: 4px;
-  background: #FFFFFF;
-  transition: background-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.progress-bar-item.is-complete {
-  background: #F4C300;
-  box-shadow: 0 0 8px rgba(244, 195, 0, 0.45);
+  margin-bottom: 18px;
 }
 
 .quiz-container {
   position: relative;
-  width: clamp(450px, 50%, 630px);
+  width: clamp(560px, 62%, 780px);
   max-width: calc(100% - 32px);
   background: #0F2F25;
   border-radius: 18px;
-  padding: 32px 24px;
+  padding: 40px 32px;
   box-shadow: 0 0 20px rgba(244, 195, 0, 0.45), 
               0 0 40px rgba(244, 195, 0, 0.3),
               0 0 60px rgba(0, 122, 51, 0.2);
@@ -69,8 +57,9 @@
 }
 
 .quiz-submit { 
-  margin-top: 8px; 
-  padding: 10px 28px; 
+  margin-top: 12px; 
+  padding: 14px 36px; 
+  font-size: 22px;
   background: linear-gradient(135deg, #F4C300, #007A33);
   color: #fff; 
   font-weight: 800; 

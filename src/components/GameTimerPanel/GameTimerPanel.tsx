@@ -3,6 +3,7 @@ import "./GameTimerPanel.css";
 type GameTimerPanelProps = {
   timeLeft: number;
   className?: string;
+  questionNumber?: number;
 };
 
 function formatTime(seconds: number): string {
@@ -16,13 +17,23 @@ function formatTime(seconds: number): string {
 export default function GameTimerPanel({
   timeLeft,
   className = "",
+  questionNumber,
 }: GameTimerPanelProps) {
   const isUrgent = timeLeft > 0 && timeLeft <= 5;
+  const showQuestion = typeof questionNumber === "number";
 
   return (
     <div
       className={`game-timer-panel ${isUrgent ? "is-urgent" : ""} ${className}`.trim()}
     >
+      {showQuestion && (
+        <div className="game-timer-section">
+          <span className="game-timer-label">QUESTION:</span>
+          <div className="game-timer-question-box">
+            <span className="game-timer-question-value">{questionNumber}</span>
+          </div>
+        </div>
+      )}
       <div className="game-timer-section">
         <span className="game-timer-label">TIME:</span>
         <div className={`game-timer-clock-box ${isUrgent ? "is-urgent" : ""}`}>

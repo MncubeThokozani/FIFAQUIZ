@@ -12,13 +12,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export interface WaitingSuddenDeathPageProps {
   message?: string;
-  backgroundColor?: string;
   lottieUrl?: string;
 }
 
 function WaitingSuddenDeathPage({
   message = "Game is in Sudden Death",
-  backgroundColor = "linear-gradient(135deg, #007A33 0%, #F4C300 100%)", 
   lottieUrl,
 }: WaitingSuddenDeathPageProps) {
   const { code } = useParams<{ code: string }>();
@@ -75,16 +73,21 @@ function WaitingSuddenDeathPage({
   });
 
   return (
-    <div className={styles.wrapper} style={{ background: backgroundColor }}>
-      <h1 className={styles.title}>{message}</h1>
-      <div className={styles.lottieContainer}>
-        {lottieData ? (
-          <Suspense fallback={<div className={styles.lottieFallback} />}>
-            <Lottie animationData={lottieData} loop />
-          </Suspense>
-        ) : (
-          <div className={styles.lottieFallback} />
-        )}
+    <div className={styles.wrapper}>
+      <div className={styles.card}>
+        <h1 className={styles.title}>{message}</h1>
+        <p className={styles.subtitle}>
+          Tie-breaker in progress. Hang tight while sudden death plays out.
+        </p>
+        <div className={styles.lottieContainer}>
+          {lottieData ? (
+            <Suspense fallback={<div className={styles.lottieFallback} />}>
+              <Lottie animationData={lottieData} loop />
+            </Suspense>
+          ) : (
+            <div className={styles.lottieFallback} />
+          )}
+        </div>
       </div>
     </div>
   );

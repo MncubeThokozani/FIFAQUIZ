@@ -187,7 +187,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
       </div>
 
       {genericError && (
-        <div style={{ color: "#dc3545", marginBottom: 12 }}>{genericError}</div>
+        <div style={{ color: "#F4C300", marginBottom: 12 }}>{genericError}</div>
       )}
 
       <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>

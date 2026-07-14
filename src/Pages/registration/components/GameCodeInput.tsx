@@ -160,7 +160,7 @@ export const GameCodeInput: React.FC<GameCodeInputProps> = ({
         <div
           className="flex items-center justify-center gap-2 mt-2 text-red-500 text-sm"
           style={{
-            color: "#dc3545",
+            color: "#F4C300",
             fontSize: "0.9rem",
             marginTop: "8px",
             animation: "fadeInError 0.3s ease-out",

@@ -6,24 +6,15 @@
     margin-bottom: 24px; 
 }
 
-.question-header { 
-    background: linear-gradient(135deg, #F4C300, #007A33); 
-    color: var(--quiz-ink); 
-    padding: 10px 20px; 
-    border-radius: 15px 15px 15px 15px; 
-    font-weight: 800; 
-    font-size: 20px; 
-}
-
 .question-text { 
     background: rgba(0, 122, 51, 0.95); 
     color: #FFFFFF; 
     width: 100%; 
     text-align: center; 
-    padding: 20px 14px; 
+    padding: 28px 20px; 
     border-radius: 12px; 
     font-weight: 700; 
-    font-size: 24px; 
-    line-height: 1.2; 
+    font-size: 30px; 
+    line-height: 1.25; 
     box-shadow: var(--quiz-question-shadow); 
 }

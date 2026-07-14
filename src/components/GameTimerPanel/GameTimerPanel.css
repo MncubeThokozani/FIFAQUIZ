@@ -52,6 +52,32 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.game-timer-question-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  min-height: 38px;
+  padding: 0.2rem 0.75rem;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffe566 0%, #f4c300 55%, #d4a800 100%);
+  border: 1px solid rgba(255, 244, 184, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.18),
+    0 0 10px rgba(244, 195, 0, 0.35);
+}
+
+.game-timer-question-value {
+  font-family: "Share Tech Mono", "Courier New", monospace;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #1a1400;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
 .game-timer-clock {
   font-family: "Share Tech Mono", "Courier New", monospace;
   font-size: 1.45rem;
@@ -95,22 +121,33 @@
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  gap: 1rem;
-  padding: 0.75rem 1.15rem;
+  gap: 2rem;
+  padding: 1rem 1.5rem;
+  justify-content: space-between;
 }
 
 .game-timer-panel.player-game-timer .game-timer-label {
-  font-size: 1.35rem;
+  font-size: 1.625rem;
+}
+
+.game-timer-panel.player-game-timer .game-timer-question-box {
+  min-width: 72px;
+  min-height: 58px;
+  padding: 0.35rem 1rem;
+}
+
+.game-timer-panel.player-game-timer .game-timer-question-value {
+  font-size: 2.25rem;
 }
 
 .game-timer-panel.player-game-timer .game-timer-clock-box {
-  min-width: 118px;
-  min-height: 52px;
-  padding: 0.35rem 0.9rem;
+  min-width: 148px;
+  min-height: 58px;
+  padding: 0.4rem 1rem;
 }
 
 .game-timer-panel.player-game-timer .game-timer-clock {
-  font-size: 2rem;
+  font-size: 2.25rem;
 }
 
 @media (max-width: 720px) {
@@ -133,21 +170,30 @@
     min-width: 74px;
   }
 
+  .game-timer-panel.player-game-timer .game-timer-question-box {
+    min-width: 58px;
+    min-height: 48px;
+  }
+
+  .game-timer-panel.player-game-timer .game-timer-question-value {
+    font-size: 1.85rem;
+  }
+
   .game-timer-panel.player-game-timer {
     top: 16px;
-    padding: 0.6rem 0.9rem;
+    padding: 0.85rem 1.2rem;
   }
 
   .game-timer-panel.player-game-timer .game-timer-label {
-    font-size: 1.1rem;
+    font-size: 1.25rem;
   }
 
   .game-timer-panel.player-game-timer .game-timer-clock {
-    font-size: 1.65rem;
+    font-size: 1.85rem;
   }
 
   .game-timer-panel.player-game-timer .game-timer-clock-box {
-    min-width: 96px;
-    min-height: 44px;
+    min-width: 120px;
+    min-height: 48px;
   }
 }

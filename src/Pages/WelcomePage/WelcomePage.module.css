@@ -137,8 +137,8 @@
 }
 
 .cta-button.primary {
-  background: #FFD300;
-  color: #000000;
+  background: #F4C300;
+  color: #10251F;
   box-shadow: none;
   font-weight: 600;
   transition: all 0.3s ease;
@@ -147,7 +147,7 @@
 .cta-button.primary:hover {
   transform: translateY(-5px) scale(1.05);
   box-shadow: none;
-  background: #FFDD33;
+  background: #FFE566;
   animation: none;
 }
 
@@ -300,7 +300,7 @@
 }
 
 .text-shine {
-  background: linear-gradient(90deg, #FFD700, #FFA500, #FFD700, #FFA500);
+  background: linear-gradient(90deg, #F4C300, #007A33, #F4C300, #007A33);
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;

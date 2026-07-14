@@ -10,24 +10,19 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
 
-          if (id.includes('@lottiefiles/dotlottie')) {
-            return 'dotlottie-vendor'
-          }
-
-          if (id.includes('lottie-react') || id.includes('react-confetti')) {
-            return 'animation-vendor'
+          if (
+            id.includes('react') ||
+            id.includes('react-dom') ||
+            id.includes('react-router') ||
+            id.includes('lottie-react') ||
+            id.includes('react-confetti') ||
+            id.includes('@lottiefiles/dotlottie')
+          ) {
+            return 'react-vendor'
           }
 
           if (id.includes('@rails/actioncable')) {
             return 'realtime-vendor'
-          }
-
-          if (
-            id.includes('react-router-dom') ||
-            id.includes('/react/') ||
-            id.includes('/react-dom/')
-          ) {
-            return 'react-vendor'
           }
 
           return 'vendor'

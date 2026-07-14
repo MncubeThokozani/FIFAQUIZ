@@ -93,8 +93,9 @@
   }
   
   .errorCard {
-    background-color: #f8d7da;
-    border: 2px solid #dc3545;
+    background-color: rgba(244, 195, 0, 0.14);
+    border: 2px solid rgba(244, 195, 0, 0.75);
+    color: #ffffff;
     border-radius: 10px;
     padding: 1.5rem;
     margin-top: 1.5rem;
