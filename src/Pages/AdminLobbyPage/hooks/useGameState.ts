@@ -6,7 +6,7 @@ import type { GameState } from "../types/games";
 import * as gamesService from "../services/games.service";
 
 type UseGameStateOptions = {
-  /** Fallback polling interval when WebSocket is disconnected (ms) */
+  /** Canonical state reconciliation interval (ms) */
   pollIntervalMs?: number | null;
   /** Enable real-time updates via ActionCable */
   enableRealtime?: boolean;
@@ -32,27 +32,35 @@ export function useGameState(
   const abortRef = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const latestRequestRef = useRef(0);
 
   // Fetch game state from API
   const load = useCallback(
     async (signal?: AbortSignal) => {
       if (!gameCode) return;
+      const requestId = ++latestRequestRef.current;
 
       setIsLoading(true);
       setError(null);
 
       try {
         const newState = await gamesService.fetchGameState(gameCode);
-        if (!mounted.current || signal?.aborted) return;
+        if (
+          !mounted.current ||
+          signal?.aborted ||
+          requestId !== latestRequestRef.current
+        ) return;
         setState(newState);
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") return;
-        if (!mounted.current) return;
+        if (!mounted.current || requestId !== latestRequestRef.current) return;
         setError(
           err instanceof Error ? err.message : "Failed to fetch game state"
         );
       } finally {
-        if (mounted.current) setIsLoading(false);
+        if (mounted.current && requestId === latestRequestRef.current) {
+          setIsLoading(false);
+        }
       }
     },
     [gameCode]
@@ -74,22 +82,16 @@ export function useGameState(
     }
   }, []);
 
-  /**
-   * Centralized real-time handling:
-   * - On certain socket messages we either apply updates or refetch.
-   * - In particular, when we receive a 'round_result' broadcast, we stop polling
-   *   (so fallback doesn't race) and perform a single strong refresh via `load()`.
-   */
+  /** Realtime events trigger immediate canonical state refreshes. */
   useGameChannel(
     enableRealtime ? gameCode : undefined,
     {
       onConnected: () => {
         setIsConnected(true);
-        // Stop fallback polling when we have a live connection
-        stopPolling();
-
-        // Fetch latest state on connection
+        // Reconcile immediately and keep a lightweight poll running. A live
+        // socket can remain connected while an individual event is missed.
         load();
+        if (!manualMode) startPolling();
       },
       onDisconnected: () => {
         setIsConnected(false);
@@ -130,10 +132,8 @@ export function useGameState(
             break;
 
           case "round_result":
-            // Important: stop fallback polling (avoid race) and perform one strong refresh.
-            // The server broadcast should be treated as the source of truth; fetch once
-            // to ensure our local state and derived UI pieces are consistent.
-            stopPolling();
+            // Fetch canonical state immediately; periodic reconciliation stays
+            // active in case a later transition event is missed.
             load();
             break;
 
@@ -164,8 +164,8 @@ export function useGameState(
       load(abortRef.current.signal);
     }
 
-    // Start polling if real-time is disabled
-    if (!enableRealtime && !manualMode) {
+    // Keep canonical state refreshed even while realtime is connected.
+    if (!manualMode) {
       startPolling();
     }
 

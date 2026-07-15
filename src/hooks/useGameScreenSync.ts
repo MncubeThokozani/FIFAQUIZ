@@ -201,6 +201,8 @@ export function useGameScreenSync(gameCode: string) {
   const location = useLocation();
   const syncingRef = useRef(false);
   const pendingSyncRef = useRef(false);
+  const pathRef = useRef(location.pathname);
+  pathRef.current = location.pathname;
 
   const syncScreens = useCallback(async () => {
     if (!gameCode) return;
@@ -218,11 +220,12 @@ export function useGameScreenSync(gameCode: string) {
         const target = resolveScreenForState(
           gameCode,
           state,
-          location.pathname,
+          pathRef.current,
           isHostSession()
         );
 
-        if (target && target.path !== location.pathname) {
+        if (target && target.path !== pathRef.current) {
+          pathRef.current = target.path;
           navigate(target.path, { replace: true, state: target.state });
         }
 
@@ -237,7 +240,7 @@ export function useGameScreenSync(gameCode: string) {
     } while (pendingSyncRef.current);
 
     syncingRef.current = false;
-  }, [gameCode, location.pathname, navigate]);
+  }, [gameCode, navigate]);
 
   useGameChannel(gameCode, {
     onConnected: () => {
@@ -246,6 +249,7 @@ export function useGameScreenSync(gameCode: string) {
     onMessage: (msg) => {
       if (
         msg.type === "game_state_changed" ||
+        msg.type === "next_round_started" ||
         msg.type === "countdown_started" ||
         msg.type === "question_started" ||
         msg.type === "round_ended" ||
@@ -266,7 +270,7 @@ export function useGameScreenSync(gameCode: string) {
       if (document.visibilityState === "visible") {
         void syncScreens();
       }
-    }, 1500);
+    }, 1000);
 
     const syncWhenActive = () => {
       if (document.visibilityState === "visible") {
@@ -275,11 +279,15 @@ export function useGameScreenSync(gameCode: string) {
     };
 
     window.addEventListener("focus", syncWhenActive);
+    window.addEventListener("online", syncWhenActive);
+    window.addEventListener("pageshow", syncWhenActive);
     document.addEventListener("visibilitychange", syncWhenActive);
 
     return () => {
       window.clearInterval(pollId);
       window.removeEventListener("focus", syncWhenActive);
+      window.removeEventListener("online", syncWhenActive);
+      window.removeEventListener("pageshow", syncWhenActive);
       document.removeEventListener("visibilitychange", syncWhenActive);
     };
   }, [syncScreens]);

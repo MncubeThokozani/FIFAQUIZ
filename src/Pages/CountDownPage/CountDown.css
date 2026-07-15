@@ -110,6 +110,14 @@ body, html {
   -webkit-font-smoothing: antialiased;
 }
 
+.countdown-start-message {
+  min-height: 360px;
+  align-items: center;
+  text-align: center;
+  font-size: clamp(42px, 7vw, 96px);
+  line-height: 1.05;
+}
+
 .begins-in{
   display: flex;
   justify-content: center;
