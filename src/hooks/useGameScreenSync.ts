@@ -59,10 +59,14 @@ function resolveHostScreen(
       return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
     }
 
-    if (!currentPath.endsWith("/winner")) {
-      return { path: encodeGamePath(gameCode, "/winner") };
+    if (state.winnerRevealed) {
+      return currentPath.endsWith("/winner")
+        ? null
+        : { path: encodeGamePath(gameCode, "/winner") };
     }
-    return null;
+
+    const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
+    return currentPath === leaderboardPath ? null : { path: leaderboardPath };
   }
 
   if (state.status === "lobby") {
@@ -102,11 +106,9 @@ function resolveHostScreen(
     return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
   }
 
-  if (state.status === "between_rounds") {
-    if (state.roundResultRevealed) {
-      const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
-      return currentPath === leaderboardPath ? null : { path: leaderboardPath };
-    }
+  if (state.status === "between_rounds" && state.roundResultRevealed) {
+    const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
+    return currentPath === leaderboardPath ? null : { path: leaderboardPath };
   }
 
   return null;
@@ -136,10 +138,14 @@ function resolvePlayerScreen(
   }
 
   if (state.status === "finished") {
-    if (!currentPath.endsWith("/winner")) {
-      return { path: encodeGamePath(gameCode, "/winner") };
+    if (state.winnerRevealed) {
+      return currentPath.endsWith("/winner")
+        ? null
+        : { path: encodeGamePath(gameCode, "/winner") };
     }
-    return null;
+
+    const resultPath = encodeGamePath(gameCode, "/round-result");
+    return currentPath === resultPath ? null : { path: resultPath };
   }
 
   if (state.status === "lobby") {

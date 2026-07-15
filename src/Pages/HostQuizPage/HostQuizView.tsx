@@ -8,6 +8,7 @@ import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import GameTimerPanel from "../../components/GameTimerPanel/GameTimerPanel";
 import { fetchQuestion, hostNext } from "../AdminLobbyPage/services/games.service";
 import {
+  getHostRoundAnswersPath,
   isCountdownPayload,
   isCountdownExpired,
   isSuddenDeathQuestionRound,
@@ -57,26 +58,13 @@ function getCorrectIndex(question: QuestionData): number | null {
   return null;
 }
 
-function getRoundNumber(value: unknown): number | null {
-  if (!value || typeof value !== "object") return null;
+function getRoundNumber(value: unknown): number | undefined {
+  if (!value || typeof value !== "object") return undefined;
   const record = value as Record<string, unknown>;
-  const roundNumber = record.round_number ?? record.roundNumber ?? record.round;
-  return typeof roundNumber === "number" && Number.isFinite(roundNumber)
-    ? roundNumber
-    : null;
-}
-
-function toPositiveRound(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return Math.trunc(value);
-  }
-
-  if (typeof value === "string" && value.trim()) {
-    const parsed = Number(value);
-    if (Number.isInteger(parsed) && parsed > 0) return parsed;
-  }
-
-  return undefined;
+  const round = record.round_number ?? record.roundNumber ?? record.round;
+  return typeof round === "number" && Number.isInteger(round) && round > 0
+    ? round
+    : undefined;
 }
 
 const LAST_QUESTION_AUTO_ADVANCE_MS = 1500;
@@ -152,36 +140,27 @@ export default function HostQuizView() {
     [beginCountdown, resetQuestion]
   );
 
-  const navigateToRoundAnswers = useCallback(
-    (roundNumber?: unknown) => {
-      const resolvedRound =
-        toPositiveRound(roundNumber) ??
-        toPositiveRound(question?.round_number) ??
-        toPositiveRound(currentRoundRef.current);
-      const params = new URLSearchParams();
-
-      if (resolvedRound) {
-        params.set("round_number", String(resolvedRound));
-      }
-
-      const query = params.toString();
-      navigate(
-        `/game/${encodeURIComponent(gameCode)}/round-answers${
-          query ? `?${query}` : ""
-        }`
-      );
-    },
-    [gameCode, navigate, question?.round_number]
-  );
-
   const scheduleRoundAnswersNavigation = useCallback(
-    (roundNumber?: unknown) => {
+    (roundNumber?: number) => {
+      const completedRound =
+        roundNumber ?? questionRef.current?.round_number ?? currentRoundRef.current;
       window.setTimeout(() => {
-        navigateToRoundAnswers(roundNumber);
+        navigate(getHostRoundAnswersPath(gameCode, completedRound));
       }, ROUND_END_NAVIGATION_DELAY_MS);
     },
-    [navigateToRoundAnswers]
+    [gameCode, navigate]
   );
+
+  const scheduleSuddenDeathAnswersNavigation = useCallback(() => {
+    window.setTimeout(() => {
+      navigate(
+        getHostRoundAnswersPath(
+          gameCode,
+          SUDDEN_DEATH_QUESTION_ROUND_NUMBER
+        )
+      );
+    }, ROUND_END_NAVIGATION_DELAY_MS);
+  }, [gameCode, navigate]);
 
   useEffect(() => {
     if (!gameCode || questionRef.current || !showQuiz) return;
@@ -276,7 +255,7 @@ export default function HostQuizView() {
       }
 
       if (msg.type === "sudden_death_eliminated" || msg.type === "sudden_death_complete") {
-        scheduleRoundAnswersNavigation(SUDDEN_DEATH_QUESTION_ROUND_NUMBER);
+        scheduleSuddenDeathAnswersNavigation();
       }
 
       if (msg.type === "game_finished") {
@@ -302,7 +281,7 @@ export default function HostQuizView() {
       }
 
       if (result.sudden_death_ended) {
-        scheduleRoundAnswersNavigation(SUDDEN_DEATH_QUESTION_ROUND_NUMBER);
+        scheduleSuddenDeathAnswersNavigation();
         return;
       }
 
@@ -339,8 +318,8 @@ export default function HostQuizView() {
     startCountdown,
     gameCode,
     handleQuestionMessage,
-    navigate,
     scheduleRoundAnswersNavigation,
+    scheduleSuddenDeathAnswersNavigation,
     syncScreens,
   ]);
 

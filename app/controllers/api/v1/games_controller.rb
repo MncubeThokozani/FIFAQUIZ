@@ -37,6 +37,8 @@ module Api
         )
         round_result_revealed = round_result.present? &&
           !sudden_death_review_pending?(round_result)
+        winner_revealed = round_result.present? &&
+          ActiveModel::Type::Boolean.new.cast(round_result.payload["winner_revealed"]) == true
         sudden_death_active = @game.sudden_death? && (
           @game.countdown_ends_at.present? ||
           @game.question_end_at.present? ||
@@ -51,6 +53,7 @@ module Api
           countdown_ends_at: @game.countdown_ends_at&.iso8601(3),
           countdown_is_sudden_death: @game.sudden_death? && @game.countdown_ends_at.present?,
           round_result_revealed: round_result_revealed,
+          winner_revealed: winner_revealed,
           sudden_death_active: sudden_death_active,
           players: players,
           sudden_death_participants: sd_participants,
@@ -342,12 +345,6 @@ module Api
           remaining = players.where(eliminated: false).count
           next_state = :finished if remaining <= 1
 
-          # Broadcast game_finished AFTER determining final next_state
-          if next_state == :finished
-            winner = players.where(eliminated: false).first
-            broadcast(:game_finished, { winner: winner&.name })
-          end
-
           # persist canonical state update on game
           @game.update!(status: next_state, last_processed_round: round)
 
@@ -407,8 +404,18 @@ module Api
 
       # POST /api/v1/games/:code/host_finish
       def host_finish
+        return render_api_error(code: "bad_state", message: "Game is not finished", status: 422) unless @game.finished?
+
         @game.update!(status: :finished, question_end_at: nil)
-        ok({ finished: true })
+        round_result = RoundResult.find_by(game_id: @game.id, round_number: @game.round_number)
+        if round_result
+          round_result.update!(payload: round_result.payload.merge("winner_revealed" => true))
+        end
+
+        winner = @game.players.where(is_host: false, eliminated: false).first
+        broadcast(:game_finished, { winner: winner&.name })
+        broadcast_state_changed!
+        ok({ finished: true, winner: winner&.name })
       end
 
       # GET /api/v1/games/:code/results
@@ -559,7 +566,7 @@ module Api
       SUDDEN_DEATH_ROUND_NUMBER = 5
 
       def sudden_death_question_ids
-        Question.where(round_number: SUDDEN_DEATH_ROUND_NUMBER).pluck(:id)
+        questions_for_round(SUDDEN_DEATH_ROUND_NUMBER).pluck(:id)
       end
 
       def sudden_death_answers_available?
@@ -776,11 +783,7 @@ module Api
           broadcast(:sudden_death_eliminated, { names: eliminated_names, name: eliminated_names.first })
           broadcast_state_changed!
           
-          # If game is finished, broadcast that too
-          if next_status == :finished
-            winner = @game.players.where(is_host: false, eliminated: false).first
-            broadcast(:game_finished, { winner: winner&.name })
-          else
+          unless next_status == :finished
             # Game continues - broadcast updated round result without SD info
             broadcast(:sudden_death_complete, { 
               eliminated: eliminated_names,

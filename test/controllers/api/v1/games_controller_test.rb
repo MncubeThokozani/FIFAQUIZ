@@ -236,4 +236,67 @@ class Api::V1::GamesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 5, state.fetch("review_round_number")
     assert_equal false, state.fetch("round_result_revealed")
   end
+
+  test "sudden death answers are scoped to the current regular round" do
+    game = Game.create!
+    game.players.create!(name: "Host", is_host: true, ready: true)
+    player = game.players.create!(name: "Alice", is_host: false, ready: true)
+    seed_round_questions(2)
+    seed_round_questions(5, count: 10)
+
+    old_sudden_death_question = Question.where(round_number: 5).order(:id).first
+    Submission.create!(
+      game: game,
+      player: player,
+      question: old_sudden_death_question,
+      selected_index: 1,
+      correct: true,
+      latency_ms: 100,
+      submitted_at: Time.current
+    )
+
+    game.update!(
+      status: :between_rounds,
+      round_number: 2,
+      last_processed_round: 2,
+      question_end_at: nil
+    )
+
+    get "/api/v1/games/#{game.code}/round_answers",
+        params: { round_number: 5 },
+        headers: { "X-Host-Token" => game.host_token }
+
+    assert_response :unprocessable_entity
+  end
+
+  test "winner is revealed only when the host finishes from the final leaderboard" do
+    game = Game.create!
+    game.players.create!(name: "Host", is_host: true, ready: true)
+    winner = game.players.create!(name: "Alice", is_host: false, ready: true)
+    seed_round_questions(4)
+    game.update!(status: :finished, round_number: 4, last_processed_round: 4)
+    result = RoundResult.create!(
+      game: game,
+      round_number: 4,
+      payload: {
+        "round" => 4,
+        "round_number" => 4,
+        "leaderboard" => [{ "name" => winner.name, "round_score" => 5 }],
+        "eliminated_names" => [],
+        "next_state" => "finished"
+      }
+    )
+
+    get "/api/v1/games/#{game.code}/state"
+    assert_equal false, JSON.parse(response.body).dig("data", "winner_revealed")
+
+    post "/api/v1/games/#{game.code}/host_finish",
+         headers: { "X-Host-Token" => game.host_token }
+
+    assert_response :success
+    assert_equal true, result.reload.payload.fetch("winner_revealed")
+
+    get "/api/v1/games/#{game.code}/state"
+    assert_equal true, JSON.parse(response.body).dig("data", "winner_revealed")
+  end
 end

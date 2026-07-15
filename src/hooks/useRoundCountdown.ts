@@ -17,7 +17,10 @@ export function useRoundCountdown<TQuestion>({
   const [countdown, setCountdown] = useState<CountdownStartedPayload | null>(
     initialCountdown
   );
-  const [showQuiz, setShowQuiz] = useState(false);
+  // The app has dedicated countdown routes. When a quiz screen is mounted
+  // without countdown data, the countdown has already completed and the
+  // question should be shown immediately.
+  const [showQuiz, setShowQuiz] = useState(initialCountdown === null);
   const pendingQuestionRef = useRef<TQuestion | null>(null);
   const countdownKeyRef = useRef<string>("");
 

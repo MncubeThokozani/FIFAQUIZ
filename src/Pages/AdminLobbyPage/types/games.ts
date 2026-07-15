@@ -13,6 +13,7 @@ export type GameState = {
   countdownEndsAt?: string | null;
   countdownIsSuddenDeath: boolean;
   roundResultRevealed: boolean;
+  winnerRevealed: boolean;
   suddenDeathActive: boolean;
   players: Player[];
   suddenDeathParticipants: unknown[];

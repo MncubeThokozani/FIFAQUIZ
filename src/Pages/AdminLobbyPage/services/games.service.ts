@@ -93,6 +93,7 @@ function mapState(dto: GameStateResponseDTO): GameState {
     countdownEndsAt: d.countdown_ends_at ?? null,
     countdownIsSuddenDeath: !!d.countdown_is_sudden_death,
     roundResultRevealed: !!d.round_result_revealed,
+    winnerRevealed: !!d.winner_revealed,
     suddenDeathActive: !!d.sudden_death_active,
     players: (d.players || []).map(mapPlayer),
     suddenDeathParticipants: d.sudden_death_participants || [],
@@ -164,6 +165,21 @@ export async function hostNext(
 ): Promise<HostNextResponseDTO> {
   const path = `/api/v1/games/${encodeURIComponent(gameCode)}/host_next`;
   const dto = await http<HostNextResponseDTO | ApiEnvelope<HostNextResponseDTO>>(path, {
+    method: "POST",
+    headers: {
+      "X-Host-Token": hostToken,
+      Accept: "application/json",
+    },
+  });
+  return unwrapData(dto);
+}
+
+export async function hostFinish(gameCode: string, hostToken: string) {
+  const path = `/api/v1/games/${encodeURIComponent(gameCode)}/host_finish`;
+  const dto = await http<
+    { finished: boolean; winner?: string | null } |
+      ApiEnvelope<{ finished: boolean; winner?: string | null }>
+  >(path, {
     method: "POST",
     headers: {
       "X-Host-Token": hostToken,
@@ -427,6 +443,9 @@ export function transformChannelState(payload: unknown): GameState | null {
       ),
       roundResultRevealed: Boolean(
         statePayload.round_result_revealed ?? statePayload.roundResultRevealed
+      ),
+      winnerRevealed: Boolean(
+        statePayload.winner_revealed ?? statePayload.winnerRevealed
       ),
       suddenDeathActive: Boolean(
         statePayload.sudden_death_active ?? statePayload.suddenDeathActive

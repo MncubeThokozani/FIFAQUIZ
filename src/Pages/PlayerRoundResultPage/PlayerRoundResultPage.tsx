@@ -111,24 +111,6 @@ function isRoundResultReadyError(error: unknown): boolean {
   );
 }
 
-function useWinnerNavigation(
-  gameStatus: string | undefined,
-  isEliminated: boolean,
-  winnerName?: string | null
-) {
-  const navigate = useNavigate();
-  const { code } = useParams<{ code: string }>();
-
-  useEffect(() => {
-    if (gameStatus === "finished" && !isEliminated) {
-      const gameCode = code ?? "";
-      navigate(`/game/${encodeURIComponent(gameCode)}/winner`, {
-        state: { winner: winnerName ?? null },
-      });
-    }
-  }, [gameStatus, navigate, code, isEliminated, winnerName]);
-}
-
 export default function PlayerRoundResultPage() {
   const { code } = useParams<{ code: string }>();
   const gameCode = code ?? "";
@@ -145,9 +127,6 @@ export default function PlayerRoundResultPage() {
   const isUnmountedRef = useRef(false);
   
   const isEliminated = isPlayerEliminated(playerName, data?.eliminated_names);
-  const provisionalWinner = data?.leaderboard?.[0]?.name ?? null;
-  useWinnerNavigation(data?.next_state, isEliminated, provisionalWinner);
-
   useEffect(() => {
     if (!playerName || !data) return;
     if (isPlayerEliminated(playerName, data.eliminated_names)) {
@@ -556,20 +535,10 @@ export default function PlayerRoundResultPage() {
           sessionStorage.setItem("inSuddenDeath", isInSd ? "true" : "false");
         }
 
-        // If game has finished, set minimal data to trigger winner navigation
+        // A finished game still shows the final-round leaderboard until the
+        // host explicitly reveals the winner.
         if (gameState?.status === "finished") {
-          console.log("Game state indicates finished; preparing winner flow...");
-          setData({
-            round: gameState?.roundNumber ?? 0,
-            round_number: gameState?.roundNumber ?? 0,
-            leaderboard: [],
-            eliminated_names: [],
-            next_state: "finished",
-            sudden_death_players: [],
-          });
-          setIsLoading(false);
-          setError(null);
-          hasFetchedRef.current = true; // prevent further fetch loops
+          await fetchResultsFromAPI();
           return;
         }
 
@@ -630,23 +599,7 @@ export default function PlayerRoundResultPage() {
             console.log("Watchdog: state indicates results available. Forcing fetch...");
             await fetchResultsFromAPI();
           } else if (st === "finished") {
-            if (isSuddenDeathQuestionRound(s?.roundNumber)) {
-              console.log("Watchdog: game finished after sudden death, fetching sudden death results...");
-              await fetchSuddenDeathResults();
-            } else {
-              console.log("Watchdog: state is finished; setting minimal data to trigger winner flow.");
-              setData({
-                round: s?.roundNumber ?? 0,
-                round_number: s?.roundNumber ?? 0,
-                leaderboard: [],
-                eliminated_names: [],
-                next_state: "finished",
-                sudden_death_players: [],
-              });
-              setIsLoading(false);
-              setError(null);
-              hasFetchedRef.current = true;
-            }
+            await fetchResultsFromAPI();
           } else {
             console.log(`Watchdog: state is '${st}', skipping forced fetch.`);
           }

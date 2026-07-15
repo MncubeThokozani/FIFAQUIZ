@@ -6,6 +6,7 @@ import {
   fetchGameState,
   fetchQuestion,
   fetchRoundResult,
+  hostFinish,
   hostNext,
 } from "../AdminLobbyPage/services/games.service";
 import {
@@ -124,22 +125,6 @@ function getHostToken(): string | undefined {
   return localStorage.getItem("hostToken") ?? undefined;
 }
 
-function useHostWinnerNavigationFromState(
-  nextState: string | undefined,
-  winnerName?: string | null
-) {
-  const navigate = useNavigate();
-  const { code } = useParams<{ code: string }>();
-
-  useEffect(() => {
-    if (nextState === "finished") {
-      navigate(`/game/${encodeURIComponent(code ?? "")}/winner`, {
-        state: { winner: winnerName ?? null },
-      });
-    }
-  }, [nextState, navigate, code, winnerName]);
-}
-
 export default function HostLeaderboardPage() {
   const { code } = useParams<{ code: string }>();
   const gameCode = code ?? "";
@@ -157,11 +142,6 @@ export default function HostLeaderboardPage() {
     data?.round,
     data?.sudden_death_players,
     data?.next_state
-  );
-
-  useHostWinnerNavigationFromState(
-    data?.next_state,
-    data?.leaderboard?.[0]?.name ?? null
   );
 
   // Special fetch for sudden death results
@@ -221,7 +201,7 @@ export default function HostLeaderboardPage() {
             // Small delay to allow server to update game state
             await new Promise(res => setTimeout(res, 500));
             const s = await fetchGameState(gameCode);
-            if (s?.status === "finished" && !hasNavigatedRef.current) {
+            if (s?.winnerRevealed && !hasNavigatedRef.current) {
               hasNavigatedRef.current = true;
               console.log("Game is finished after SD elimination, navigating to winner");
               navigate(`/game/${encodeURIComponent(gameCode)}/winner`);
@@ -427,7 +407,7 @@ export default function HostLeaderboardPage() {
       try {
         const s = await fetchGameState(gameCode);
         if (cancelled || hasNavigatedRef.current) return;
-        if (s?.status === "finished") {
+        if (s?.winnerRevealed) {
           hasNavigatedRef.current = true;
           setTimeout(() => {
             if (!cancelled) {
@@ -458,6 +438,17 @@ export default function HostLeaderboardPage() {
 
     try {
       setIsProcessing(true);
+
+      if (data?.next_state === "finished") {
+        const result = await hostFinish(gameCode, hostToken);
+        navigate(`/game/${encodeURIComponent(gameCode)}/winner`, {
+          state: {
+            winner: result.winner ?? data.leaderboard?.[0]?.name ?? null,
+          },
+        });
+        return;
+      }
+
       const result = await hostNext(gameCode, hostToken);
 
       if (result.countdown_started) {
@@ -614,12 +605,12 @@ export default function HostLeaderboardPage() {
           <button
             className={styles.nextButton}
             onClick={handleNextRound}
-            disabled={data.next_state === "finished" || isProcessing}
+            disabled={isProcessing}
           >
             {isProcessing
               ? "Processing..."
               : data.next_state === "finished"
-              ? "Game Over"
+              ? "Show Winner"
               : "Next Round"}
           </button>
         )}
