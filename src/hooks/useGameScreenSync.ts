@@ -85,19 +85,24 @@ function resolveHostScreen(
   }
 
   if (state.status === "sudden_death") {
-    if (!state.suddenDeathActive) {
-      const reviewRound = getAnswersReviewRound(state);
-      if (reviewRound) {
-        const answersPath = getHostRoundAnswersPath(gameCode, reviewRound);
-        return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
-      }
+    if (state.suddenDeathActive) {
+      const hostPath = getHostQuizPath(gameCode);
+      return currentPath.endsWith("/host") ? null : { path: hostPath };
+    }
 
+    if (state.roundResultRevealed) {
       const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
       return currentPath === leaderboardPath ? null : { path: leaderboardPath };
     }
+  }
 
-    const hostPath = getHostQuizPath(gameCode);
-    return currentPath.endsWith("/host") ? null : { path: hostPath };
+  if (
+    state.roundResultRevealed &&
+    (state.status === "between_rounds" ||
+      (state.status === "sudden_death" && !state.suddenDeathActive))
+  ) {
+    const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
+    return currentPath === leaderboardPath ? null : { path: leaderboardPath };
   }
 
   const reviewRound = getAnswersReviewRound(state);
@@ -106,7 +111,7 @@ function resolveHostScreen(
     return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
   }
 
-  if (state.status === "between_rounds" && state.roundResultRevealed) {
+  if (state.status === "sudden_death" && !state.suddenDeathActive) {
     const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
     return currentPath === leaderboardPath ? null : { path: leaderboardPath };
   }
@@ -130,6 +135,15 @@ function resolvePlayerScreen(
     return currentPath.endsWith("/player-round-answers")
       ? null
       : { path: answersPath };
+  }
+
+  if (
+    state.roundResultRevealed &&
+    (state.status === "between_rounds" ||
+      (state.status === "sudden_death" && !state.suddenDeathActive))
+  ) {
+    const resultPath = encodeGamePath(gameCode, "/round-result");
+    return currentPath === resultPath ? null : { path: resultPath };
   }
 
   if (isPlayerEliminatedInState(playerName, state.players)) {
@@ -173,6 +187,19 @@ function resolvePlayerScreen(
 
   if (state.status === "sudden_death") {
     if (!state.suddenDeathActive) {
+      if (state.roundResultRevealed) {
+        const resultPath = encodeGamePath(gameCode, "/round-result");
+        return currentPath === resultPath ? null : { path: resultPath };
+      }
+
+      const reviewRound = getAnswersReviewRound(state);
+      if (reviewRound) {
+        const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
+        return currentPath.endsWith("/player-round-answers")
+          ? null
+          : { path: answersPath };
+      }
+
       const resultPath = encodeGamePath(gameCode, "/round-result");
       return currentPath === resultPath ? null : { path: resultPath };
     }
@@ -186,11 +213,9 @@ function resolvePlayerScreen(
     return currentPath.endsWith("/question") ? null : { path: quizPath };
   }
 
-  if (state.status === "between_rounds") {
-    if (state.roundResultRevealed) {
-      const resultPath = encodeGamePath(gameCode, "/round-result");
-      return currentPath === resultPath ? null : { path: resultPath };
-    }
+  if (state.status === "between_rounds" && state.roundResultRevealed) {
+    const resultPath = encodeGamePath(gameCode, "/round-result");
+    return currentPath === resultPath ? null : { path: resultPath };
   }
 
   return null;

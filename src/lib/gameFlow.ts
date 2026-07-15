@@ -70,11 +70,15 @@ export function getAnswersReviewRound(state: {
   roundResultRevealed: boolean;
   reviewRoundNumber: number;
 }): number | null {
+  if (state.roundResultRevealed) {
+    return null;
+  }
+
   if (state.reviewRoundNumber > 0) {
     return state.reviewRoundNumber;
   }
 
-  if (state.status === "between_rounds" && !state.roundResultRevealed && state.roundNumber > 0) {
+  if (state.status === "between_rounds" && state.roundNumber > 0) {
     return state.roundNumber;
   }
 

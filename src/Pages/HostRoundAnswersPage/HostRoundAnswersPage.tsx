@@ -92,7 +92,7 @@ export default function HostRoundAnswersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRevealing, setIsRevealing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { syncScreens } = useGameScreenSync(gameCode);
+  useGameScreenSync(gameCode);
 
   useEffect(() => {
     let cancelled = false;
@@ -140,7 +140,6 @@ export default function HostRoundAnswersPage() {
       setError(null);
       await fetchRoundResult(gameCode, hostToken);
       navigate(`/game/${encodeURIComponent(gameCode)}/leaderboard`);
-      void syncScreens();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

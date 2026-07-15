@@ -154,12 +154,8 @@ export default function PlayerRoundAnswersPage() {
 
     const pollForLeaderboard = async () => {
       try {
-        const result = await fetchRoundResult(gameCode);
-        if (
-          !cancelled &&
-          Array.isArray(result.leaderboard) &&
-          result.leaderboard.length > 0
-        ) {
+        await fetchRoundResult(gameCode);
+        if (!cancelled) {
           navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
         }
       } catch {

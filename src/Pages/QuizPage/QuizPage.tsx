@@ -210,12 +210,12 @@ export default function QuizPage() {
       }
 
       if (state.status === "between_rounds") {
-        const roundNumber = state.roundNumber;
-        const query =
-          typeof roundNumber === "number" && roundNumber > 0
-            ? `?round_number=${roundNumber}`
-            : "";
-        navigate(`/game/${encodeURIComponent(gameCode)}/player-round-answers${query}`);
+        if (state.roundResultRevealed) {
+          navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+          return;
+        }
+
+        navigate(getPlayerRoundAnswersPath(gameCode, state.roundNumber));
         return;
       }
 
