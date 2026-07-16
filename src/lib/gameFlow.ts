@@ -28,6 +28,14 @@ export function isCountdownExpired(endsAt?: string | null): boolean {
   return Number.isFinite(endsAtMs) && endsAtMs <= Date.now();
 }
 
+export function isCountdownActive(
+  endsAt?: string | null,
+  status?: string
+): boolean {
+  if (endsAt) return !isCountdownExpired(endsAt);
+  return status === "countdown";
+}
+
 export function getQuizPath(gameCode: string): string {
   return `/game/${encodeURIComponent(gameCode)}/question`;
 }

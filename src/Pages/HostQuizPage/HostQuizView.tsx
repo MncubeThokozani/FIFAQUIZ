@@ -9,16 +9,13 @@ import GameTimerPanel from "../../components/GameTimerPanel/GameTimerPanel";
 import { fetchQuestion, hostNext } from "../AdminLobbyPage/services/games.service";
 import {
   getHostRoundAnswersPath,
-  isCountdownPayload,
-  isCountdownExpired,
+  isCountdownActive,
   isSuddenDeathQuestionRound,
-  type CountdownStartedPayload,
 } from "../../lib/gameFlow";
 import {
   ROUND_END_NAVIGATION_DELAY_MS,
   SUDDEN_DEATH_QUESTION_ROUND_NUMBER,
 } from "../../constants/game";
-import CountDown from "../CountDownPage/CountDown";
 import "./HostQuizView.css";
 
 interface QuestionData {
@@ -35,7 +32,6 @@ interface QuestionData {
 
 type HostQuizLocationState = {
   question?: QuestionData;
-  countdown?: CountdownStartedPayload;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -79,9 +75,6 @@ export default function HostQuizView() {
   const initialQuestion = isQuestionData(locationState.question)
     ? locationState.question
     : null;
-  const initialCountdown = isCountdownPayload(locationState.countdown)
-    ? locationState.countdown
-    : null;
 
   const [question, setQuestion] = useState<QuestionData | null>(initialQuestion);
   const [isAdvancing, setIsAdvancing] = useState(false);
@@ -106,13 +99,9 @@ export default function HostQuizView() {
 
   const {
     showQuiz,
-    beginCountdown,
     completeCountdown,
     handleQuestionMessage,
-    countdownLabel,
-    countdownSeconds,
   } = useRoundCountdown<QuestionData>({
-    initialCountdown,
     onRevealQuestion: revealQuestion,
   });
 
@@ -131,14 +120,6 @@ export default function HostQuizView() {
     questionRef.current = null;
     setQuestion(null);
   }, []);
-
-  const startCountdown = useCallback(
-    (payload: CountdownStartedPayload) => {
-      resetQuestion();
-      beginCountdown(payload);
-    },
-    [beginCountdown, resetQuestion]
-  );
 
   const scheduleRoundAnswersNavigation = useCallback(
     (roundNumber?: number) => {
@@ -191,22 +172,8 @@ export default function HostQuizView() {
   }, [gameCode, loadQuestionFromApi, showQuiz]);
 
   useEffect(() => {
-    if (state?.status === "countdown" || state?.countdownEndsAt) {
-      if (isCountdownExpired(state.countdownEndsAt)) {
-        completeCountdown();
-        if (!questionRef.current) {
-          void loadQuestionFromApi().catch(() => {
-            // Polling will retry.
-          });
-        }
-        return;
-      }
-
-      startCountdown({
-        round_number: state.roundNumber,
-        ends_at: state.countdownEndsAt ?? undefined,
-        is_sudden_death: false,
-      });
+    if (isCountdownActive(state?.countdownEndsAt, state?.status)) {
+      resetQuestion();
       return;
     }
 
@@ -219,20 +186,17 @@ export default function HostQuizView() {
       }
     }
   }, [
-    startCountdown,
     completeCountdown,
     loadQuestionFromApi,
+    resetQuestion,
     state?.countdownEndsAt,
-    state?.roundNumber,
     state?.status,
   ]);
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
       if (msg.type === "countdown_started") {
-        if (isCountdownPayload(msg.payload)) {
-          startCountdown(msg.payload);
-        }
+        void syncScreens();
         return;
       }
 
@@ -286,12 +250,7 @@ export default function HostQuizView() {
       }
 
       if (result.countdown_started) {
-        startCountdown({
-          round_number: result.round_number ?? 1,
-          is_sudden_death: result.is_sudden_death,
-          ends_at: result.ends_at,
-          seconds: result.seconds,
-        });
+        void syncScreens();
         return;
       }
 
@@ -315,7 +274,6 @@ export default function HostQuizView() {
       setIsAdvancing(false);
     }
   }, [
-    startCountdown,
     gameCode,
     handleQuestionMessage,
     scheduleRoundAnswersNavigation,
@@ -356,17 +314,7 @@ export default function HostQuizView() {
   const players = state?.players ?? [];
   const activePlayers = players.filter((p) => !p.eliminated);
 
-  if (!showQuiz) {
-    return (
-      <CountDown
-        seconds={countdownSeconds}
-        label={countdownLabel}
-        onComplete={completeCountdown}
-      />
-    );
-  }
-
-  if (!question) {
+  if (!showQuiz || !question) {
     return (
       <div className="host-quiz-loading">
         <p>Waiting for the first question...</p>

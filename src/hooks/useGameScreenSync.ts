@@ -12,6 +12,7 @@ import {
   getAnswersReviewRound,
   getHostRoundAnswersPath,
   getPlayerRoundAnswersPath,
+  isCountdownActive,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   type CountdownStartedPayload,
@@ -74,7 +75,7 @@ function resolveHostScreen(
     return currentPath === lobbyPath ? null : { path: lobbyPath };
   }
 
-  if (state.status === "countdown" || state.countdownEndsAt) {
+  if (isCountdownActive(state.countdownEndsAt, state.status)) {
     const countdownPath = getCountdownPath(gameCode, true);
     return currentPath === countdownPath ? null : { path: countdownPath };
   }
@@ -167,7 +168,7 @@ function resolvePlayerScreen(
     return currentPath === lobbyPath ? null : { path: lobbyPath };
   }
 
-  if (state.status === "countdown" || state.countdownEndsAt) {
+  if (isCountdownActive(state.countdownEndsAt, state.status)) {
     if (
       state.countdownIsSuddenDeath &&
       !isPlayerInSuddenDeath(playerName, state.suddenDeathParticipants)

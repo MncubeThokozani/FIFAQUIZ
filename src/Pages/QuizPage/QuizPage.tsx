@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
-import CountDown from "../CountDownPage/CountDown";
 import QuizScreen from "../PlayerQuestionLobby/QuizScreen";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useRoundCountdown } from "../../hooks/useRoundCountdown";
@@ -16,12 +15,10 @@ import {
   getEliminatedPath,
   getStoredPlayerName,
   getPlayerRoundAnswersPath,
-  isCountdownPayload,
+  isCountdownActive,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
-  isCountdownExpired,
-  type CountdownStartedPayload,
 } from "../../lib/gameFlow";
 import {
   ROUND_END_NAVIGATION_DELAY_MS,
@@ -30,7 +27,6 @@ import {
 
 type LocationState = {
   question?: QuestionResponseDTO;
-  countdown?: CountdownStartedPayload;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -78,9 +74,6 @@ export default function QuizPage() {
   const initialQuestion = isQuestionPayload(locState.question)
     ? locState.question
     : null;
-  const initialCountdown = isCountdownPayload(locState.countdown)
-    ? locState.countdown
-    : null;
 
   const [question, setQuestion] = useState<QuestionResponseDTO | null>(
     initialQuestion
@@ -103,16 +96,10 @@ export default function QuizPage() {
   }, []);
 
   const {
-    countdown,
     showQuiz,
-    beginCountdown,
     completeCountdown,
-    handleCountdownMessage,
     handleQuestionMessage,
-    countdownLabel,
-    countdownSeconds,
   } = useRoundCountdown<QuestionResponseDTO>({
-    initialCountdown,
     onRevealQuestion: revealQuestion,
   });
 
@@ -177,23 +164,7 @@ export default function QuizPage() {
         return;
       }
 
-      if (state.status === "countdown" || state.countdownEndsAt) {
-        if (isCountdownExpired(state.countdownEndsAt)) {
-          completeCountdown();
-          try {
-            const data = await fetchQuestion(gameCode);
-            await syncQuestion(data);
-          } catch {
-            // Server may still be opening the question; polling will retry.
-          }
-          return;
-        }
-
-        beginCountdown({
-          round_number: state.roundNumber,
-          ends_at: state.countdownEndsAt ?? undefined,
-          is_sudden_death: false,
-        });
+      if (isCountdownActive(state.countdownEndsAt, state.status)) {
         return;
       }
 
@@ -233,12 +204,11 @@ export default function QuizPage() {
     } catch {
       // Keep the current screen during transient sync failures.
     }
-  }, [beginCountdown, completeCountdown, gameCode, navigate, syncQuestion]);
+  }, [completeCountdown, gameCode, navigate, syncQuestion]);
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
       if (msg.type === "countdown_started") {
-        handleCountdownMessage(msg.payload);
         return;
       }
 
@@ -274,7 +244,7 @@ export default function QuizPage() {
   });
 
   useEffect(() => {
-    if (!gameCode || (!showQuiz && countdown)) return;
+    if (!gameCode || !showQuiz) return;
 
     let cancelled = false;
 
@@ -301,7 +271,7 @@ export default function QuizPage() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [countdown, gameCode, showQuiz, syncGameProgress, syncQuestion]);
+  }, [gameCode, showQuiz, syncGameProgress, syncQuestion]);
 
   useEffect(() => {
     const storedName =
@@ -333,17 +303,7 @@ export default function QuizPage() {
     }
   };
 
-  if (!showQuiz) {
-    return (
-      <CountDown
-        seconds={countdownSeconds}
-        label={countdownLabel}
-        onComplete={completeCountdown}
-      />
-    );
-  }
-
-  if (!question) {
+  if (!showQuiz || !question) {
     return (
       <div className="p-4 text-muted">
         Waiting for the first question...
