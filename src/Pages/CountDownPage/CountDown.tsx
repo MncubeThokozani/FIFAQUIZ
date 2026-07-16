@@ -1,5 +1,6 @@
 import "./CountDown.css";
 import { useEffect, useRef, useState } from "react";
+import { ROUND_START_ANNOUNCEMENT_MS } from "../../constants/game";
 
 type Props = {
   seconds?: number;
@@ -8,8 +9,6 @@ type Props = {
   label?: string;
 };
 
-const START_ANNOUNCEMENT_MS = 700;
-
 function remainingSeconds(seconds: number, endsAt?: string | null): number {
   if (!endsAt) return seconds;
   const end = new Date(endsAt).getTime();
@@ -17,40 +16,81 @@ function remainingSeconds(seconds: number, endsAt?: string | null): number {
   return Math.max(0, Math.ceil((end - Date.now()) / 1000));
 }
 
+function isActiveCountdownEndsAt(endsAt?: string | null): boolean {
+  if (!endsAt) return false;
+  const end = new Date(endsAt).getTime();
+  return Number.isFinite(end) && end > Date.now();
+}
+
 export default function CountDown({ seconds = 3, endsAt, onComplete, label = "NEXT ROUND" }: Props) {
   const [secondsRemaining, setSecondsRemaining] = useState<number>(() =>
     remainingSeconds(seconds, endsAt)
   );
   const hasCompletedRef = useRef(false);
+  const lockedAtZeroRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
   useEffect(() => {
-    hasCompletedRef.current = false;
-    const fallbackEndsAt = Date.now() + seconds * 1000;
-    const tick = () => {
-      const next = endsAt
-        ? remainingSeconds(seconds, endsAt)
-        : Math.max(0, Math.ceil((fallbackEndsAt - Date.now()) / 1000));
-      setSecondsRemaining(next);
-      if (next === 0) window.clearInterval(intervalId);
-    };
+    if (isActiveCountdownEndsAt(endsAt)) {
+      lockedAtZeroRef.current = false;
+      hasCompletedRef.current = false;
+    }
 
-    const intervalId = window.setInterval(tick, 100);
-    tick();
+    if (lockedAtZeroRef.current) return;
+
+    if (endsAt) {
+      if (!isActiveCountdownEndsAt(endsAt)) {
+        const next = remainingSeconds(seconds, endsAt);
+        setSecondsRemaining(next);
+        if (next === 0) {
+          lockedAtZeroRef.current = true;
+        }
+        return;
+      }
+
+      setSecondsRemaining(remainingSeconds(seconds, endsAt));
+
+      const intervalId = window.setInterval(() => {
+        if (lockedAtZeroRef.current) return;
+
+        const next = remainingSeconds(seconds, endsAt);
+        setSecondsRemaining(next);
+        if (next === 0) {
+          lockedAtZeroRef.current = true;
+          window.clearInterval(intervalId);
+        }
+      }, 100);
+
+      return () => window.clearInterval(intervalId);
+    }
+
+    const fallbackEndsAt = Date.now() + seconds * 1000;
+    setSecondsRemaining(Math.max(0, Math.ceil((fallbackEndsAt - Date.now()) / 1000)));
+
+    const intervalId = window.setInterval(() => {
+      if (lockedAtZeroRef.current) return;
+
+      const next = Math.max(0, Math.ceil((fallbackEndsAt - Date.now()) / 1000));
+      setSecondsRemaining(next);
+      if (next === 0) {
+        lockedAtZeroRef.current = true;
+        window.clearInterval(intervalId);
+      }
+    }, 100);
 
     return () => window.clearInterval(intervalId);
   }, [endsAt, seconds]);
 
   useEffect(() => {
-    if (secondsRemaining === 0 && !hasCompletedRef.current) {
-      hasCompletedRef.current = true;
-      const completionTimer = window.setTimeout(() => {
-        onCompleteRef.current?.();
-      }, START_ANNOUNCEMENT_MS);
+    if (secondsRemaining !== 0 || hasCompletedRef.current) return;
 
-      return () => window.clearTimeout(completionTimer);
-    }
+    hasCompletedRef.current = true;
+    const completionTimer = window.setTimeout(() => {
+      onCompleteRef.current?.();
+    }, ROUND_START_ANNOUNCEMENT_MS);
+
+    return () => window.clearTimeout(completionTimer);
   }, [secondsRemaining]);
 
   const startMessage = `${label} STARTS!`;

@@ -18,7 +18,7 @@ data.fetch("rounds", []).each do |round|
       options: question.fetch("options"),
       correct_index: question.fetch("correct_index"),
       points: question.fetch("points", 1),
-      time_limit: question.fetch("time_limit", 25)
+      time_limit: question.fetch("time_limit", 27)
     }
 
     existing = Question.where(round_number: round_number).order(:id).offset(index).first

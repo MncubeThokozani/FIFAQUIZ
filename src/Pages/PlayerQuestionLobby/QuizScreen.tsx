@@ -5,6 +5,10 @@ import QuestionCard from "./components/QuestionCard.tsx";
 import OptionButton from "./components/OptionButton.tsx";
 import { useSyncedTimer } from "../../hooks/useSyncedTimer";
 import { isSuddenDeathQuestionRound } from "../../lib/gameFlow";
+import {
+  QUESTION_TIME_LIMIT_SECONDS,
+  SUDDEN_DEATH_QUESTION_TIME_LIMIT_SECONDS,
+} from "../../constants/game";
 
 interface QuestionData {
   question: string;
@@ -33,8 +37,12 @@ const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const isSuddenDeath = isSuddenDeathQuestionRound(questionData.round_number);
   
+  const timerFallback = isSuddenDeath
+    ? SUDDEN_DEATH_QUESTION_TIME_LIMIT_SECONDS
+    : QUESTION_TIME_LIMIT_SECONDS;
+
   // Use synchronized timer based on server's ends_at timestamp
-  const timeLeft = useSyncedTimer(questionData.ends_at, 20);
+  const timeLeft = useSyncedTimer(questionData.ends_at, timerFallback);
 
   // Reset selected answer and start time when question changes
   useEffect(() => {

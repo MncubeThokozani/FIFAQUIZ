@@ -15,6 +15,8 @@ import {
 import {
   ROUND_END_NAVIGATION_DELAY_MS,
   SUDDEN_DEATH_QUESTION_ROUND_NUMBER,
+  QUESTION_TIME_LIMIT_SECONDS,
+  SUDDEN_DEATH_QUESTION_TIME_LIMIT_SECONDS,
 } from "../../constants/game";
 import "./HostQuizView.css";
 
@@ -289,7 +291,10 @@ export default function HostQuizView() {
     (question?.time_remaining_ms
       ? new Date(Date.now() + question.time_remaining_ms).toISOString()
       : null);
-  const timeLeft = useSyncedTimer(endsAt, 20);
+  const questionTimerFallback = isSuddenDeathQuestionRound(question?.round_number)
+    ? SUDDEN_DEATH_QUESTION_TIME_LIMIT_SECONDS
+    : QUESTION_TIME_LIMIT_SECONDS;
+  const timeLeft = useSyncedTimer(endsAt, questionTimerFallback);
   const correctIndex = question ? getCorrectIndex(question) : null;
   const revealAnswer = timeLeft === 0 && correctIndex !== null;
   const isLastRegularQuestion =
