@@ -55,6 +55,7 @@ export type RoundResultDTO = {
 
   // optional: server may include the sudden-death participants (names)
   sudden_death_players?: string[];
+  sudden_death_participants?: string[];
 };
 
 export type RoundAnswerQuestionDTO = {
@@ -277,6 +278,12 @@ export async function fetchRoundResult(
   const sudden_death_players = suddenDeathRaw.filter(
     (name): name is string => typeof name === "string"
   );
+  const suddenDeathParticipantsRaw = Array.isArray(payload.sudden_death_participants)
+    ? payload.sudden_death_participants
+    : sudden_death_players;
+  const sudden_death_participants = suddenDeathParticipantsRaw.filter(
+    (name): name is string => typeof name === "string"
+  );
 
   return {
     round: asNumber(payload.round ?? payload.round_number),
@@ -285,6 +292,7 @@ export async function fetchRoundResult(
     eliminated_names,
     next_state,
     sudden_death_players,
+    sudden_death_participants,
   };
 }
 

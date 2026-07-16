@@ -450,7 +450,8 @@ module Api
           leaderboard: payload[:leaderboard] || [],
           eliminated_names: payload[:eliminated_names] || [],
           next_state: (payload[:next_state] || @game.status).to_s,
-          sudden_death_players: payload[:sudden_death_players] || []
+          sudden_death_players: payload[:sudden_death_players] || [],
+          sudden_death_participants: payload[:sudden_death_participants] || payload[:sudden_death_players] || []
         }
       end
 
@@ -773,6 +774,8 @@ module Api
               updated_payload = round_result.payload.deep_dup
               previously_eliminated = Array(updated_payload["eliminated_names"])
               updated_payload["eliminated_names"] = (previously_eliminated + eliminated_names).uniq
+              participants = Array(updated_payload["sudden_death_players"])
+              updated_payload["sudden_death_participants"] = participants if participants.any?
               updated_payload["sudden_death_players"] = []
               updated_payload["sudden_death_eliminations_needed"] = nil
               updated_payload["next_state"] = next_status.to_s

@@ -12,8 +12,10 @@ import {
 import {
   getCountdownPath,
   getHostRoundAnswersPath,
+  getSuddenDeathQualificationLabel,
   isSuddenDeathQuestionRound,
   isSuddenDeathResult,
+  shouldShowSuddenDeathQualification,
 } from "../../lib/gameFlow";
 import { SUDDEN_DEATH_QUESTION_ROUND_NUMBER } from "../../constants/game";
 import { useGameChannel } from "../../hooks/useGameChannel";
@@ -31,6 +33,7 @@ interface RoundResultData {
   eliminated_names: string[];
   next_state: string;
   sudden_death_players?: string[];
+  sudden_death_participants?: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,6 +109,9 @@ function normalizeRoundResult(dto: unknown): RoundResultData {
     sudden_death_players: getStringArray(
       record.sudden_death_players ?? record.sudden_death_participants
     ),
+    sudden_death_participants: getStringArray(
+      record.sudden_death_participants ?? record.sudden_death_players
+    ),
   };
 }
 
@@ -142,6 +148,11 @@ export default function HostLeaderboardPage() {
     data?.round,
     data?.sudden_death_players,
     data?.next_state
+  );
+  const showSuddenDeathQualification = shouldShowSuddenDeathQualification(
+    data?.next_state,
+    data?.sudden_death_participants,
+    data?.sudden_death_players
   );
 
   // Special fetch for sudden death results
@@ -525,7 +536,9 @@ export default function HostLeaderboardPage() {
         <div className={styles.tableHeaders}>
           <span className={styles.headerPlace}>Rank</span>
           <span className={styles.headerName}>Player</span>
-          <span className={styles.headerScore}>Score</span>
+          <span className={styles.headerScore}>
+            {showSuddenDeathQualification ? "Result" : "Score"}
+          </span>
         </div>
 
         {/* Leaderboard Table */}
@@ -534,6 +547,13 @@ export default function HostLeaderboardPage() {
             const isEliminated = (data?.eliminated_names ?? []).includes(
               entry.name
             );
+            const qualificationLabel = getSuddenDeathQualificationLabel(
+              entry.name,
+              data?.eliminated_names,
+              data?.sudden_death_participants,
+              data?.sudden_death_players
+            );
+
             return (
               <div
                 key={index}
@@ -542,14 +562,17 @@ export default function HostLeaderboardPage() {
                 }`}
               >
                 <span className={styles.dataPlace}>{index + 1}</span>
-                <span className={styles.dataName}>
-                  {entry.name}
-                  {isEliminated && (
-                    <span className={styles.eliminatedBadge}>Eliminated</span>
-                  )}
-                </span>
+                <span className={styles.dataName}>{entry.name}</span>
                 <span className={styles.dataScore}>
-                  {isShowingSuddenDeathResults ? `${entry.round_score} (SD)` : entry.round_score}
+                  {qualificationLabel ? (
+                    <span className={styles.qualificationLabel}>
+                      {qualificationLabel}
+                    </span>
+                  ) : isShowingSuddenDeathResults ? (
+                    `${entry.round_score} (SD)`
+                  ) : (
+                    entry.round_score
+                  )}
                 </span>
               </div>
             );

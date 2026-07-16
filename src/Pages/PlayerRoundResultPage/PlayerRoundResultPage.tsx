@@ -12,10 +12,12 @@ import {
   getPlayerRoundAnswersPath,
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
+  getSuddenDeathQualificationLabel,
   isPlayerEliminated,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
   isSuddenDeathResult,
+  shouldShowSuddenDeathQualification,
 } from "../../lib/gameFlow";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import { SUDDEN_DEATH_QUESTION_ROUND_NUMBER } from "../../constants/game";
@@ -33,6 +35,7 @@ interface RoundResultData {
   eliminated_names: string[];
   next_state: string;
   sudden_death_players?: string[];
+  sudden_death_participants?: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -255,6 +258,9 @@ export default function PlayerRoundResultPage() {
             eliminated_names: getStringArray(payload.eliminated_names),
             next_state: asString(payload.next_state, "between_rounds"),
             sudden_death_players: getStringArray(payload.sudden_death_players),
+            sudden_death_participants: getStringArray(
+              payload.sudden_death_participants ?? payload.sudden_death_players
+            ),
           };
 
           console.log("Setting data from broadcast:", normalized);
@@ -279,6 +285,9 @@ export default function PlayerRoundResultPage() {
             next_state: "finished",
             sudden_death_players: getStringArray(
               payload.sudden_death_players ?? payload.sudden_death_participants
+            ),
+            sudden_death_participants: getStringArray(
+              payload.sudden_death_participants ?? payload.sudden_death_players
             ),
           };
           setData(normalized);
@@ -323,6 +332,8 @@ export default function PlayerRoundResultPage() {
             eliminated_names: rr.eliminated_names ?? [],
             next_state: rr.next_state ?? "between_rounds",
             sudden_death_players: rr.sudden_death_players ?? [],
+            sudden_death_participants:
+              rr.sudden_death_participants ?? rr.sudden_death_players ?? [],
           };
           setData(normalized);
           setIsLoading(false);
@@ -396,6 +407,8 @@ export default function PlayerRoundResultPage() {
             eliminated_names: rr.eliminated_names ?? [],
             next_state: rr.next_state ?? "between_rounds",
             sudden_death_players: rr.sudden_death_players ?? [],
+            sudden_death_participants:
+              rr.sudden_death_participants ?? rr.sudden_death_players ?? [],
           };
 
           console.log("Successfully fetched results:", normalized);
@@ -414,6 +427,8 @@ export default function PlayerRoundResultPage() {
             eliminated_names: rr.eliminated_names ?? [],
             next_state: "finished",
             sudden_death_players: rr.sudden_death_players ?? [],
+            sudden_death_participants:
+              rr.sudden_death_participants ?? rr.sudden_death_players ?? [],
           };
           console.log("Results indicate finished; proceeding to winner flow.");
           setData(normalized);
@@ -485,6 +500,8 @@ export default function PlayerRoundResultPage() {
           eliminated_names: rr.eliminated_names ?? [],
           next_state: rr.next_state ?? "finished",
           sudden_death_players: rr.sudden_death_players ?? [],
+          sudden_death_participants:
+            rr.sudden_death_participants ?? rr.sudden_death_players ?? [],
         };
 
         console.log("Successfully fetched sudden death results:", normalized);
@@ -706,6 +723,11 @@ export default function PlayerRoundResultPage() {
     data?.sudden_death_players,
     data?.next_state
   );
+  const showSuddenDeathQualification = shouldShowSuddenDeathQualification(
+    data?.next_state,
+    data?.sudden_death_participants,
+    data?.sudden_death_players
+  );
   
   const leaderboardEntries = data.leaderboard;
   const playerRank =
@@ -763,14 +785,18 @@ export default function PlayerRoundResultPage() {
 
         {/* Full Leaderboard */}
         <div className={styles.topThreeSection}>
-          <h3 className={styles.sectionTitle}>⚽ Leaderboard</h3>
+          <h3 className={styles.sectionTitle}>
+            ⚽ Leaderboard{showSuddenDeathQualification ? " — Result" : ""}
+          </h3>
           <div className={styles.topThree}>
             {leaderboardEntries.map((entry, index) => {
               const rankClass =
                 index < 3 ? styles[`rank${index + 1}`] : "";
-              const wasEliminated = isPlayerEliminated(
+              const qualificationLabel = getSuddenDeathQualificationLabel(
                 entry.name,
-                data.eliminated_names
+                data.eliminated_names,
+                data.sudden_death_participants,
+                data.sudden_death_players
               );
 
               return (
@@ -789,11 +815,15 @@ export default function PlayerRoundResultPage() {
                   </div>
                   <div className={styles.topThreeName}>{entry.name}</div>
                   <div className={styles.topThreeScore}>
-                    {wasEliminated
-                      ? "Eliminated"
-                      : isShowingSuddenDeathResults
-                      ? `${entry.round_score} pts (SD)`
-                      : `${entry.round_score} pts`}
+                    {qualificationLabel ? (
+                      <span className={styles.qualificationLabel}>
+                        {qualificationLabel}
+                      </span>
+                    ) : isShowingSuddenDeathResults ? (
+                      `${entry.round_score} pts (SD)`
+                    ) : (
+                      `${entry.round_score} pts`
+                    )}
                   </div>
                 </div>
               );

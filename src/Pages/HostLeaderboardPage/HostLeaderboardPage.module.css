@@ -190,6 +190,20 @@
   color: #FFFFFF;
 }
 
+.qualificationLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 118px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #061109;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
 .suddenDeathAlert,
 .finishedAlert {
   padding: 1rem;

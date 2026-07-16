@@ -238,3 +238,39 @@ export function isSuddenDeathResult(
 
   return isSuddenDeathQuestionRound(roundNumber);
 }
+
+export function getSuddenDeathParticipants(
+  suddenDeathParticipants?: unknown,
+  suddenDeathPlayers?: unknown
+): string[] {
+  const participants = normalizeParticipantNames(suddenDeathParticipants);
+  if (participants.length > 0) return participants;
+  return normalizeParticipantNames(suddenDeathPlayers);
+}
+
+export function shouldShowSuddenDeathQualification(
+  nextState: unknown,
+  suddenDeathParticipants?: unknown,
+  suddenDeathPlayers?: unknown
+): boolean {
+  if (nextState === "sudden_death") return false;
+  return getSuddenDeathParticipants(suddenDeathParticipants, suddenDeathPlayers).length > 0;
+}
+
+export function getSuddenDeathQualificationLabel(
+  playerName: unknown,
+  eliminatedNames: unknown,
+  suddenDeathParticipants?: unknown,
+  suddenDeathPlayers?: unknown
+): "QUALIFIED" | "ELIMINATED" | null {
+  const participants = getSuddenDeathParticipants(
+    suddenDeathParticipants,
+    suddenDeathPlayers
+  );
+  const normalizedName = normalizeParticipantName(playerName);
+  if (!normalizedName || !participants.includes(normalizedName)) {
+    return null;
+  }
+
+  return isPlayerEliminated(playerName, eliminatedNames) ? "ELIMINATED" : "QUALIFIED";
+}

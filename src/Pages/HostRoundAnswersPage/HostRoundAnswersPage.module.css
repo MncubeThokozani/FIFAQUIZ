@@ -159,8 +159,8 @@
 
 .correctOption {
   border-color: #ffffff;
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: #ffffff;
+  color: #061109;
 }
 
 .optionLetter {
@@ -169,7 +169,11 @@
 }
 
 .correctOption .optionLetter {
-  background: #ffffff;
+  background: #061109;
+  color: #ffffff;
+}
+
+.correctOption .optionText {
   color: #061109;
 }
 

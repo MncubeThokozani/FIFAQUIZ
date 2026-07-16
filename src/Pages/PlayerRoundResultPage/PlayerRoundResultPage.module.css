@@ -528,6 +528,21 @@
   text-shadow: 0 0 10px rgba(244, 195, 0, 0.4);
 }
 
+.qualificationLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 118px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #061109;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: none;
+}
+
 /* Eliminated Section */
 .eliminatedSection {
   margin-bottom: 1.5rem;

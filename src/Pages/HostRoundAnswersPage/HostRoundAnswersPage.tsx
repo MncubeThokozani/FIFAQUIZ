@@ -192,8 +192,6 @@ export default function HostRoundAnswersPage() {
         <main className={styles.questionGrid}>
           {sortedQuestions.map((question) => {
             const correctIndex = question.correct_index;
-            const correctAnswer =
-              question.correct_answer || question.options[correctIndex] || "";
 
             return (
               <article
@@ -204,13 +202,6 @@ export default function HostRoundAnswersPage() {
                   Question {question.index + 1}
                 </div>
                 <h2 className={styles.questionText}>{question.text}</h2>
-
-                <div className={styles.answerBanner}>
-                  <span className={styles.answerLabel}>
-                    {getAnswerLabel(correctIndex)}
-                  </span>
-                  <span>{correctAnswer}</span>
-                </div>
 
                 <div className={styles.optionsList}>
                   {question.options.map((option, index) => (
