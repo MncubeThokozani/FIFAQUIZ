@@ -8,6 +8,7 @@ import {
   fetchQuestion,
   submitAnswer,
   fetchGameState,
+  waitForQuestion,
   type QuestionResponseDTO,
 } from "../AdminLobbyPage/services/games.service";
 import {
@@ -172,7 +173,10 @@ export default function QuizPage() {
         completeCountdown();
         if (!questionRef.current) {
           try {
-            const data = await fetchQuestion(gameCode);
+            const data = await waitForQuestion(gameCode, {
+              maxWaitMs: 8000,
+              intervalMs: 400,
+            });
             await syncQuestion(data);
           } catch {
             // Polling will retry.
@@ -252,7 +256,9 @@ export default function QuizPage() {
       if (syncInFlightRef.current || !showQuiz) return;
       syncInFlightRef.current = true;
       try {
-        const data = await fetchQuestion(gameCode);
+        const data = questionRef.current
+          ? await fetchQuestion(gameCode)
+          : await waitForQuestion(gameCode, { maxWaitMs: 4000, intervalMs: 400 });
         if (!cancelled) {
           await syncQuestion(data);
         }
@@ -266,7 +272,7 @@ export default function QuizPage() {
     };
 
     void pollQuestion();
-    const interval = window.setInterval(pollQuestion, 2000);
+    const interval = window.setInterval(pollQuestion, 400);
     return () => {
       cancelled = true;
       window.clearInterval(interval);

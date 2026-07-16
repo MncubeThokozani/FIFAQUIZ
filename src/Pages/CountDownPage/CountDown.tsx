@@ -7,6 +7,7 @@ type Props = {
   endsAt?: string | null;
   onComplete?: () => void;
   label?: string;
+  startMessage?: string;
 };
 
 function remainingSeconds(seconds: number, endsAt?: string | null): number {
@@ -22,7 +23,7 @@ function isActiveCountdownEndsAt(endsAt?: string | null): boolean {
   return Number.isFinite(end) && end > Date.now();
 }
 
-export default function CountDown({ seconds = 3, endsAt, onComplete, label = "NEXT ROUND" }: Props) {
+export default function CountDown({ seconds = 3, endsAt, onComplete, label = "NEXT ROUND", startMessage }: Props) {
   const [secondsRemaining, setSecondsRemaining] = useState<number>(() =>
     remainingSeconds(seconds, endsAt)
   );
@@ -93,7 +94,7 @@ export default function CountDown({ seconds = 3, endsAt, onComplete, label = "NE
     return () => window.clearTimeout(completionTimer);
   }, [secondsRemaining]);
 
-  const startMessage = `${label} STARTS!`;
+  const resolvedStartMessage = startMessage ?? `${label} STARTS!`;
 
   return (
     <div className="countdown-container">
@@ -110,7 +111,7 @@ export default function CountDown({ seconds = 3, endsAt, onComplete, label = "NE
             secondsRemaining === 0 ? "countdown-start-message" : ""
           }`}
         >
-          {secondsRemaining > 0 ? secondsRemaining : startMessage}
+          {secondsRemaining > 0 ? secondsRemaining : resolvedStartMessage}
         </div>
         {secondsRemaining > 0 ? (
           <div className="begins-in">Begins In</div>

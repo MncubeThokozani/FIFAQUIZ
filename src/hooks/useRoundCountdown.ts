@@ -98,7 +98,7 @@ export function useRoundCountdown<TQuestion>({
     handleQuestionMessage,
     countdownLabel: countdown?.is_sudden_death
       ? "SUDDEN DEATH"
-      : `ROUND ${countdown?.round_number ?? ""}`,
+      : "ROUND",
     countdownSeconds: getCountdownSeconds(countdown),
   };
 }

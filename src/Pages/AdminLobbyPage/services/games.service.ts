@@ -210,6 +210,47 @@ export async function fetchQuestion(gameCode: string): Promise<QuestionResponseD
   return unwrapData(dto);
 }
 
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Question fetch aborted"));
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+
+    const onAbort = () => {
+      window.clearTimeout(timerId);
+      reject(new Error("Question fetch aborted"));
+    };
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/** Poll until the current question is available (used to keep clients in sync). */
+export async function waitForQuestion(
+  gameCode: string,
+  options?: { intervalMs?: number; maxWaitMs?: number; signal?: AbortSignal }
+): Promise<QuestionResponseDTO> {
+  const intervalMs = options?.intervalMs ?? 400;
+  const maxWaitMs = options?.maxWaitMs ?? 12000;
+  const deadline = Date.now() + maxWaitMs;
+
+  while (Date.now() < deadline) {
+    try {
+      return await fetchQuestion(gameCode);
+    } catch {
+      await sleep(intervalMs, options?.signal);
+    }
+  }
+
+  throw new Error("Question not available");
+}
+
 /**
  * GET final game results (winner + answers)
  */

@@ -6,7 +6,7 @@ import { useSyncedTimer } from "../../hooks/useSyncedTimer";
 import { useRoundCountdown } from "../../hooks/useRoundCountdown";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
 import GameTimerPanel from "../../components/GameTimerPanel/GameTimerPanel";
-import { fetchQuestion, hostNext } from "../AdminLobbyPage/services/games.service";
+import { fetchQuestion, hostNext, waitForQuestion } from "../AdminLobbyPage/services/games.service";
 import {
   getHostRoundAnswersPath,
   isCountdownActive,
@@ -108,7 +108,9 @@ export default function HostQuizView() {
   });
 
   const loadQuestionFromApi = useCallback(async () => {
-    const currentQuestion = await fetchQuestion(gameCode);
+    const currentQuestion = questionRef.current
+      ? await fetchQuestion(gameCode)
+      : await waitForQuestion(gameCode, { maxWaitMs: 8000, intervalMs: 400 });
     handleQuestionMessage({
       text: currentQuestion.text,
       options: currentQuestion.options || [],
@@ -165,7 +167,7 @@ export default function HostQuizView() {
     };
 
     void pollQuestion();
-    const interval = window.setInterval(pollQuestion, 2000);
+    const interval = window.setInterval(pollQuestion, 400);
 
     return () => {
       cancelled = true;
