@@ -261,8 +261,19 @@ export function getSuddenDeathQualificationLabel(
   playerName: unknown,
   eliminatedNames: unknown,
   suddenDeathParticipants?: unknown,
-  suddenDeathPlayers?: unknown
+  suddenDeathPlayers?: unknown,
+  nextState?: unknown
 ): "QUALIFIED" | "ELIMINATED" | null {
+  if (
+    !shouldShowSuddenDeathQualification(
+      nextState,
+      suddenDeathParticipants,
+      suddenDeathPlayers
+    )
+  ) {
+    return null;
+  }
+
   const participants = getSuddenDeathParticipants(
     suddenDeathParticipants,
     suddenDeathPlayers

@@ -80,7 +80,9 @@ export default function HostQuizView() {
 
   const [question, setQuestion] = useState<QuestionData | null>(initialQuestion);
   const [isAdvancing, setIsAdvancing] = useState(false);
+  const [hasRoundEnded, setHasRoundEnded] = useState(false);
   const isAdvancingRef = useRef(false);
+  const hasRoundEndedRef = useRef(false);
   const questionRef = useRef<QuestionData | null>(initialQuestion);
   const syncInFlightRef = useRef(false);
   const currentRoundRef = useRef(initialQuestion?.round_number || 0);
@@ -123,6 +125,11 @@ export default function HostQuizView() {
   const resetQuestion = useCallback(() => {
     questionRef.current = null;
     setQuestion(null);
+  }, []);
+
+  const markRoundEnded = useCallback(() => {
+    hasRoundEndedRef.current = true;
+    setHasRoundEnded(true);
   }, []);
 
   const scheduleRoundAnswersNavigation = useCallback(
@@ -219,6 +226,7 @@ export default function HostQuizView() {
       }
 
       if (msg.type === "round_ended") {
+        markRoundEnded();
         scheduleRoundAnswersNavigation(getRoundNumber(msg.payload));
       }
 
@@ -233,7 +241,7 @@ export default function HostQuizView() {
   });
 
   const handleNextQuestion = useCallback(async () => {
-    if (isAdvancingRef.current) return;
+    if (isAdvancingRef.current || hasRoundEndedRef.current) return;
 
     const hostToken = localStorage.getItem("hostToken");
     if (!hostToken) return;
@@ -244,6 +252,7 @@ export default function HostQuizView() {
       const result = await hostNext(gameCode, hostToken);
 
       if (result.round_ended) {
+        markRoundEnded();
         scheduleRoundAnswersNavigation(result.round_number);
         return;
       }
@@ -280,6 +289,7 @@ export default function HostQuizView() {
   }, [
     gameCode,
     handleQuestionMessage,
+    markRoundEnded,
     scheduleRoundAnswersNavigation,
     scheduleSuddenDeathAnswersNavigation,
     syncScreens,
@@ -305,12 +315,17 @@ export default function HostQuizView() {
     question.index === 4;
 
   useEffect(() => {
-    if (timeLeft !== 0 || !isLastRegularQuestion || isAdvancingRef.current) {
+    if (
+      timeLeft !== 0 ||
+      !isLastRegularQuestion ||
+      isAdvancingRef.current ||
+      hasRoundEndedRef.current
+    ) {
       return;
     }
 
     const timer = window.setTimeout(() => {
-      if (!isAdvancingRef.current) {
+      if (!isAdvancingRef.current && !hasRoundEndedRef.current) {
         void handleNextQuestionRef.current();
       }
     }, LAST_QUESTION_AUTO_ADVANCE_MS);
@@ -391,13 +406,15 @@ export default function HostQuizView() {
           onClick={() => {
             void handleNextQuestion();
           }}
-          disabled={isAdvancing}
+          disabled={isAdvancing || hasRoundEnded}
         >
           {isAdvancing
             ? "Advancing..."
-            : isLastRegularQuestion
-              ? "End Round →"
-              : "Next Question →"}
+            : hasRoundEnded
+              ? "Round Ended"
+              : isLastRegularQuestion
+                ? "End Round →"
+                : "Next Question →"}
         </button>
       </div>
     </div>

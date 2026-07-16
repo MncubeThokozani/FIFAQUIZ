@@ -76,6 +76,14 @@ function resolveHostScreen(
     return currentPath === lobbyPath ? null : { path: lobbyPath };
   }
 
+  // Answer review must win over countdown/quiz so rounds never skip straight
+  // to the next question before players see the previous round's answers.
+  const reviewRound = getAnswersReviewRound(state);
+  if (reviewRound) {
+    const answersPath = getHostRoundAnswersPath(gameCode, reviewRound);
+    return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
+  }
+
   if (isCountdownActive(state.countdownEndsAt, state.status)) {
     const countdownPath = getCountdownPath(gameCode, true);
     return currentPath === countdownPath ? null : { path: countdownPath };
@@ -109,12 +117,6 @@ function resolveHostScreen(
   ) {
     const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
     return currentPath === leaderboardPath ? null : { path: leaderboardPath };
-  }
-
-  const reviewRound = getAnswersReviewRound(state);
-  if (reviewRound) {
-    const answersPath = getHostRoundAnswersPath(gameCode, reviewRound);
-    return currentPath.endsWith("/round-answers") ? null : { path: answersPath };
   }
 
   if (state.status === "sudden_death" && !state.suddenDeathActive) {

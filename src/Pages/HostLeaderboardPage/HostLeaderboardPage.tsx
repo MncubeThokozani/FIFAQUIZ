@@ -551,7 +551,8 @@ export default function HostLeaderboardPage() {
               entry.name,
               data?.eliminated_names,
               data?.sudden_death_participants,
-              data?.sudden_death_players
+              data?.sudden_death_players,
+              data?.next_state
             );
 
             return (

@@ -8,7 +8,6 @@ import {
 import { ApiError } from "../../lib/errors";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
-import { getCountdownPath } from "../../lib/gameFlow";
 import { getRoundAnswersTitle } from "../../lib/gameFlow";
 import styles from "../HostRoundAnswersPage/HostRoundAnswersPage.module.css";
 
@@ -83,10 +82,6 @@ async function loadRoundAnswersWithRetry(
   throw lastError ?? new Error("Unable to load round answers");
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object");
-}
-
 export default function PlayerRoundAnswersPage() {
   const { code } = useParams<{ code: string }>();
   const gameCode = code ?? "";
@@ -133,18 +128,6 @@ export default function PlayerRoundAnswersPage() {
     onMessage: (msg) => {
       if (msg.type === "round_result") {
         navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
-        return;
-      }
-
-      if (msg.type === "countdown_started" && isRecord(msg.payload)) {
-        navigate(getCountdownPath(gameCode, false));
-        return;
-      }
-
-      if (msg.type === "question_started" && isRecord(msg.payload)) {
-        navigate(`/game/${encodeURIComponent(gameCode)}/question`, {
-          state: { question: msg.payload },
-        });
       }
     },
   });
