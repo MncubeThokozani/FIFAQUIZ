@@ -13,6 +13,7 @@ import {
   getHostRoundAnswersPath,
   getPlayerRoundAnswersPath,
   isCountdownActive,
+  isCountdownScreenPath,
   isPlayerEliminatedInState,
   isPlayerInSuddenDeath,
   type CountdownStartedPayload,
@@ -82,13 +83,17 @@ function resolveHostScreen(
 
   if (state.status === "in_round") {
     const hostPath = getHostQuizPath(gameCode);
-    return currentPath.endsWith("/host") ? null : { path: hostPath };
+    if (currentPath.endsWith("/host")) return null;
+    if (isCountdownScreenPath(currentPath)) return null;
+    return { path: hostPath };
   }
 
   if (state.status === "sudden_death") {
     if (state.suddenDeathActive) {
       const hostPath = getHostQuizPath(gameCode);
-      return currentPath.endsWith("/host") ? null : { path: hostPath };
+      if (currentPath.endsWith("/host")) return null;
+      if (isCountdownScreenPath(currentPath)) return null;
+      return { path: hostPath };
     }
 
     if (state.roundResultRevealed) {
@@ -183,7 +188,9 @@ function resolvePlayerScreen(
 
   if (state.status === "in_round") {
     const quizPath = getQuizPath(gameCode);
-    return currentPath.endsWith("/question") ? null : { path: quizPath };
+    if (currentPath.endsWith("/question")) return null;
+    if (isCountdownScreenPath(currentPath)) return null;
+    return { path: quizPath };
   }
 
   if (state.status === "sudden_death") {
@@ -211,7 +218,9 @@ function resolvePlayerScreen(
     }
 
     const quizPath = getQuizPath(gameCode);
-    return currentPath.endsWith("/question") ? null : { path: quizPath };
+    if (currentPath.endsWith("/question")) return null;
+    if (isCountdownScreenPath(currentPath)) return null;
+    return { path: quizPath };
   }
 
   if (state.status === "between_rounds" && state.roundResultRevealed) {

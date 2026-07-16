@@ -49,6 +49,32 @@ export function getCountdownPath(gameCode: string, isHost: boolean): string {
   return `/game/${encodeURIComponent(gameCode)}/${role}`;
 }
 
+export function isCountdownScreenPath(path: string): boolean {
+  return path.endsWith("/countdown") || path.endsWith("/host-countdown");
+}
+
+export type QuestionStartedPayload = {
+  round_number: number;
+  index: number;
+  text: string;
+  options: string[];
+  ends_at: string;
+};
+
+export function isQuestionStartedPayload(
+  value: unknown
+): value is QuestionStartedPayload {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    typeof (value as QuestionStartedPayload).round_number === "number" &&
+    typeof (value as QuestionStartedPayload).index === "number" &&
+    typeof (value as QuestionStartedPayload).text === "string" &&
+    Array.isArray((value as QuestionStartedPayload).options) &&
+    typeof (value as QuestionStartedPayload).ends_at === "string"
+  );
+}
+
 export function isSuddenDeathQuestionRound(roundNumber: unknown): boolean {
   return roundNumber === SUDDEN_DEATH_QUESTION_ROUND_NUMBER;
 }
