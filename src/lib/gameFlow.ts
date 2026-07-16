@@ -257,6 +257,21 @@ export function shouldShowSuddenDeathQualification(
   return getSuddenDeathParticipants(suddenDeathParticipants, suddenDeathPlayers).length > 0;
 }
 
+export function isGoingToSuddenDeath(
+  playerName: unknown,
+  nextState: unknown,
+  suddenDeathParticipants?: unknown,
+  suddenDeathPlayers?: unknown
+): boolean {
+  return (
+    nextState === "sudden_death" &&
+    isPlayerInSuddenDeath(
+      playerName,
+      getSuddenDeathParticipants(suddenDeathParticipants, suddenDeathPlayers)
+    )
+  );
+}
+
 export function getSuddenDeathQualificationLabel(
   playerName: unknown,
   eliminatedNames: unknown,

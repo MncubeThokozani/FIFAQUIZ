@@ -67,8 +67,9 @@ function resolveHostScreen(
         : { path: encodeGamePath(gameCode, "/winner") };
     }
 
-    const leaderboardPath = encodeGamePath(gameCode, "/leaderboard");
-    return currentPath === leaderboardPath ? null : { path: leaderboardPath };
+    // Stay on round answers until the host reveals the winner — skip the
+    // post-final leaderboard when the game is already over.
+    return null;
   }
 
   if (state.status === "lobby") {
@@ -164,6 +165,19 @@ function resolvePlayerScreen(
       return currentPath.endsWith("/winner")
         ? null
         : { path: encodeGamePath(gameCode, "/winner") };
+    }
+
+    // After the final round or sudden death, players stay on the answer
+    // review screen until the host reveals the winner.
+    if (reviewRound) {
+      const answersPath = getPlayerRoundAnswersPath(gameCode, reviewRound);
+      return currentPath.endsWith("/player-round-answers")
+        ? null
+        : { path: answersPath };
+    }
+
+    if (state.roundResultRevealed) {
+      return null;
     }
 
     const resultPath = encodeGamePath(gameCode, "/round-result");

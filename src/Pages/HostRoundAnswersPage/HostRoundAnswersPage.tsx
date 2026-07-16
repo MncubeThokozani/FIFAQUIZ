@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
+  fetchGameState,
   fetchRoundAnswers,
   fetchRoundResult,
+  hostFinish,
   type RoundAnswersDTO,
 } from "../AdminLobbyPage/services/games.service";
 import { ApiError } from "../../lib/errors";
@@ -92,7 +94,34 @@ export default function HostRoundAnswersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRevealing, setIsRevealing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isGameFinished, setIsGameFinished] = useState(false);
   useGameScreenSync(gameCode);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const pollGameState = async () => {
+      try {
+        const state = await fetchGameState(gameCode);
+        if (!cancelled) {
+          setIsGameFinished(state.status === "finished");
+        }
+      } catch {
+        // Ignore transient polling failures.
+      }
+    };
+
+    if (gameCode) {
+      void pollGameState();
+      const intervalId = window.setInterval(pollGameState, 2000);
+      return () => {
+        cancelled = true;
+        window.clearInterval(intervalId);
+      };
+    }
+
+    return undefined;
+  }, [gameCode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,7 +157,7 @@ export default function HostRoundAnswersPage() {
     };
   }, [gameCode, requestedRound]);
 
-  const goToLeaderboard = async () => {
+  const handleContinue = async () => {
     const hostToken = localStorage.getItem("hostToken");
     if (!hostToken) {
       setError("Host token missing. Please rejoin as host.");
@@ -138,7 +167,19 @@ export default function HostRoundAnswersPage() {
     try {
       setIsRevealing(true);
       setError(null);
-      await fetchRoundResult(gameCode, hostToken);
+      const result = await fetchRoundResult(gameCode, hostToken);
+
+      if (result.next_state === "finished") {
+        const finishResult = await hostFinish(gameCode, hostToken);
+        navigate(`/game/${encodeURIComponent(gameCode)}/winner`, {
+          state: {
+            winner:
+              finishResult.winner ?? result.leaderboard?.[0]?.name ?? null,
+          },
+        });
+        return;
+      }
+
       navigate(`/game/${encodeURIComponent(gameCode)}/leaderboard`);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -164,11 +205,15 @@ export default function HostRoundAnswersPage() {
         <button
           className={styles.primaryButton}
           onClick={() => {
-            void goToLeaderboard();
+            void handleContinue();
           }}
           disabled={isRevealing}
         >
-          {isRevealing ? "Revealing..." : "Show Leaderboard"}
+          {isRevealing
+            ? "Revealing..."
+            : isGameFinished
+              ? "Show Winner"
+              : "Show Leaderboard"}
         </button>
       </header>
 

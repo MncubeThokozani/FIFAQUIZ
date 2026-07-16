@@ -13,6 +13,7 @@ import {
   getStoredPlayerName,
   getSuddenDeathEliminatedNames,
   getSuddenDeathQualificationLabel,
+  isGoingToSuddenDeath,
   isPlayerEliminated,
   isPlayerInSuddenDeath,
   isSuddenDeathQuestionRound,
@@ -732,6 +733,12 @@ export default function PlayerRoundResultPage() {
   const leaderboardEntries = data.leaderboard;
   const playerRank =
     data.leaderboard.findIndex((entry) => entry.name === playerName) + 1;
+  const goingToSuddenDeath = isGoingToSuddenDeath(
+    playerName,
+    data.next_state,
+    data.sudden_death_participants,
+    data.sudden_death_players
+  );
 
   const handleReturnHome = () => {
     navigate("/");
@@ -756,6 +763,17 @@ export default function PlayerRoundResultPage() {
             <p className={styles.statusMessage}>
               Better luck next time! Thanks for playing.
             </p>
+          </div>
+        ) : goingToSuddenDeath ? (
+          <div className={styles.qualifiedStatus}>
+            <div className={styles.statusIcon}>⚡</div>
+            <h3 className={styles.statusTitle}>Going to Sudden Death</h3>
+            <p className={styles.statusMessage}>
+              You're in a tie-breaker! Get ready for sudden death.
+            </p>
+            {playerRank > 0 && (
+              <div className={styles.yourRank}>Your Rank: #{playerRank}</div>
+            )}
           </div>
         ) : (
           <div className={styles.qualifiedStatus}>

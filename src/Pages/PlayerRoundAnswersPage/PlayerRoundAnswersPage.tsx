@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
+  fetchGameState,
   fetchRoundAnswers,
   fetchRoundResult,
   type RoundAnswersDTO,
@@ -8,7 +9,7 @@ import {
 import { ApiError } from "../../lib/errors";
 import { useGameChannel } from "../../hooks/useGameChannel";
 import { useGameScreenSync } from "../../hooks/useGameScreenSync";
-import { getRoundAnswersTitle } from "../../lib/gameFlow";
+import { getEliminatedPath, getRoundAnswersTitle, getStoredPlayerName, isPlayerEliminatedInState } from "../../lib/gameFlow";
 import styles from "../HostRoundAnswersPage/HostRoundAnswersPage.module.css";
 
 function getAnswerLabel(index: number): string {
@@ -91,6 +92,7 @@ export default function PlayerRoundAnswersPage() {
   const [data, setData] = useState<RoundAnswersDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [waitingForWinner, setWaitingForWinner] = useState(false);
   useGameScreenSync(gameCode);
 
   useEffect(() => {
@@ -126,8 +128,33 @@ export default function PlayerRoundAnswersPage() {
 
   useGameChannel(gameCode, {
     onMessage: (msg) => {
+      if (msg.type === "game_finished") {
+        const playerName = getStoredPlayerName();
+        void fetchGameState(gameCode).then((state) => {
+          if (isPlayerEliminatedInState(playerName, state.players)) {
+            navigate(getEliminatedPath(gameCode), { replace: true });
+            return;
+          }
+          navigate(`/game/${encodeURIComponent(gameCode)}/winner`, {
+            replace: true,
+          });
+        });
+        return;
+      }
+
       if (msg.type === "round_result") {
-        navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+        void (async () => {
+          try {
+            const state = await fetchGameState(gameCode);
+            if (state.status === "finished") {
+              setWaitingForWinner(true);
+              return;
+            }
+            navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+          } catch {
+            navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
+          }
+        })();
       }
     },
   });
@@ -137,12 +164,30 @@ export default function PlayerRoundAnswersPage() {
 
     const pollForLeaderboard = async () => {
       try {
+        const state = await fetchGameState(gameCode);
+        if (cancelled) return;
+
+        if (state.status === "finished") {
+          setWaitingForWinner(true);
+          if (state.winnerRevealed) {
+            const playerName = getStoredPlayerName();
+            if (isPlayerEliminatedInState(playerName, state.players)) {
+              navigate(getEliminatedPath(gameCode), { replace: true });
+              return;
+            }
+            navigate(`/game/${encodeURIComponent(gameCode)}/winner`, {
+              replace: true,
+            });
+          }
+          return;
+        }
+
         await fetchRoundResult(gameCode);
         if (!cancelled) {
           navigate(`/game/${encodeURIComponent(gameCode)}/round-result`);
         }
       } catch {
-        // Leaderboard is not revealed until the host clicks Show Leaderboard.
+        // Leaderboard is not revealed until the host continues.
       }
     };
 
@@ -180,7 +225,9 @@ export default function PlayerRoundAnswersPage() {
       </header>
 
       <div className={styles.waitingBanner}>
-        Review the answers below. The host will reveal the leaderboard shortly.
+        {waitingForWinner
+          ? "Review the answers below. The host will reveal the winner shortly."
+          : "Review the answers below. The host will reveal the leaderboard shortly."}
       </div>
 
       {error ? (
