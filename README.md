@@ -2,7 +2,7 @@
 <img width="1727" height="997" alt="Screenshot 2026-11-30 at 13 43 49" src="https://github.com/user-attachments/assets/6d1c8c25-d101-4dde-9c75-f1e85d66c67f" />
 
 
-A real-time multiplayer football quiz built with React, TypeScript, and Ruby on Rails. Hosts create a quiz session, players join using a game code, and participants compete through timed rounds, eliminations, and sudden-death tiebreakers.
+A real-time multiplayer football quiz built with React, TypeScript, and Ruby on Rails. Hosts create a quiz session, players join using a game code, and participants compete through timed rounds, eliminations, and sudden-death tiebreakers. Want to play? Here's the link: https://fifaquiz.vercel.app
 
 ## Features
 
