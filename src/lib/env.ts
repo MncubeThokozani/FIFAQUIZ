@@ -1,4 +1,3 @@
-const REMOTE_API_BASE_URL = "https://fifaquiz-api-127m.onrender.com";
 const LOCAL_API_BASE_URL = "http://localhost:3000";
 
 function stripTrailingSlashes(value: string): string {
@@ -8,10 +7,6 @@ function stripTrailingSlashes(value: string): string {
 function toCableUrl(apiBaseUrl: string): string {
   const cableBaseUrl = apiBaseUrl.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
   return `${stripTrailingSlashes(cableBaseUrl)}/cable`;
-}
-
-function isDeprecatedKoyebUrl(value: string): boolean {
-  return value.includes("koyeb.app");
 }
 
 function normalizeHttpApiUrl(value: string): string {
@@ -45,17 +40,19 @@ function normalizeCableUrl(value: string, apiBaseUrl: string): string {
 function resolveApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
 
-  if (configured && !isDeprecatedKoyebUrl(configured)) {
+  if (configured) {
     return normalizeHttpApiUrl(configured);
   }
 
-  return import.meta.env.DEV ? LOCAL_API_BASE_URL : REMOTE_API_BASE_URL;
+  if (import.meta.env.DEV) return LOCAL_API_BASE_URL;
+
+  throw new Error("VITE_API_BASE_URL must be set for production builds.");
 }
 
 function resolveActionCableUrl(apiBaseUrl: string): string {
   const configured = import.meta.env.VITE_ACTION_CABLE_URL;
 
-  if (configured && !isDeprecatedKoyebUrl(configured)) {
+  if (configured) {
     return normalizeCableUrl(configured, apiBaseUrl);
   }
 

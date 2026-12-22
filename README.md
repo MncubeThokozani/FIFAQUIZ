@@ -38,6 +38,33 @@ A real-time multiplayer football quiz built with React, TypeScript, and Ruby on 
 - Bundler
 - PostgreSQL installed and running
 
+## Deployment configuration
+
+The frontend is deployed on Vercel and the Rails API and PostgreSQL database are deployed on Render. Keep deployment secrets in the provider environment settings; do not commit them to this repository.
+
+### Render API
+
+The `render.yaml` blueprint creates the API service and database. Configure these service environment variables in Render:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Automatically linked from the Render database by the blueprint |
+| `RAILS_MASTER_KEY` | The contents of the Rails `config/master.key` for this app |
+| `FRONTEND_ORIGINS` | The Vercel production URL, such as `https://your-app.vercel.app`; comma-separate any additional allowed origins |
+
+The service runs database migrations and seeds questions at startup. Set `RESEED_QUESTIONS=1` only when intentionally resetting existing game data and reseeding questions.
+
+### Vercel frontend
+
+Set these project environment variables in Vercel, then redeploy so Vite rebuilds the frontend with the new API address:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_BASE_URL` | The new Render API URL, such as `https://your-api.onrender.com` |
+| `VITE_ACTION_CABLE_URL` | Optional; defaults to the API URL with `/cable` and `wss://` |
+
+Set them for each Vercel environment that should connect to the API (Production, Preview, or Development). Vite variables are public client configuration, so never put passwords or secret tokens in them. After changing the Vercel domain, update Render's `FRONTEND_ORIGINS` to match it.
+
 ## Local Setup
 
 Run the following commands from the project directory.

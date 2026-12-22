@@ -15,7 +15,6 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
             %r{\Ahttp://192\.168\.\d+\.\d+(?::\d+)?},
             %r{\Ahttp://10\.\d+\.\d+\.\d+(?::\d+)?},
             %r{\Ahttp://.*\.local(?::\d+)?},
-            'https://excess-seana-felix-glucode-0704cdd3.koyeb.app',
             *frontend_origins
     resource "/api/*", headers: :any, methods: [ :get, :post, :options ]
     resource "/cable", headers: :any, methods: [ :get, :post, :options ]

@@ -13,7 +13,7 @@ services:
     region: frankfurt
     buildCommand: "bash bin/render-build.sh"
     # preDeployCommand: "bundle exec rails db:migrate" # paid plans only
-    startCommand: "bash bin/koyeb-start.sh"
+    startCommand: "bash bin/render-start.sh"
     envVars:
       - key: DATABASE_URL
         fromDatabase:
