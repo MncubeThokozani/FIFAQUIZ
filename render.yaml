@@ -11,6 +11,7 @@ services:
     runtime: ruby
     plan: free
     region: frankfurt
+    healthCheckPath: /up
     buildCommand: "bash bin/render-build.sh"
     # preDeployCommand: "bundle exec rails db:migrate" # paid plans only
     startCommand: "bash bin/render-start.sh"
